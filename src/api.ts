@@ -3,10 +3,9 @@ export type Ornament = { id: string; color: 'ruby' | 'gold' | 'ice' | 'rose' }
 export type Tree = { name: string; opensAt: string; zone: string; open: boolean; items: Ornament[] }
 export type Note = { author: string; message: string }
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-export const local = import.meta.env.DEV && !url && !key
-export const demo = !local && !url && !key
+const url = import.meta.env.VITE_API_URL
+export const local = import.meta.env.DEV && !url
+export const demo = !local && !url
 
 const errors: Record<string, string> = {
   missing: 'Árbol no encontrado',
@@ -16,12 +15,12 @@ const errors: Record<string, string> = {
 }
 
 async function rpc<T>(operation: string, payload: Access | Record<string, unknown>): Promise<T> {
-  if (!local && (!url || !key?.startsWith('sb_publishable_'))) {
-    throw new Error('Falta configurar la conexión con Supabase.')
-  }
-  const response = await fetch(`${local ? '' : url.replace(/\/$/, '')}/rest/v1/rpc/mytree`, {
+  const response = await fetch(`${url || ''}/rest/v1/rpc/mytree`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(!local && { apikey: key }) },
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'omit',
+    redirect: 'error',
+    cache: 'no-store',
     body: JSON.stringify({ operation, payload }),
   }).catch(() => { throw new Error('Sin conexión. Vuelve a intentarlo.') })
   const data = await response.json().catch(() => null)

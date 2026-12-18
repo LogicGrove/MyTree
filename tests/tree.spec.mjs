@@ -11,7 +11,7 @@ test.beforeAll(async () => {
     configFile: false,
     server: { host: '127.0.0.1', port: 5318, strictPort: true },
     envDir: false,
-    define: { 'import.meta.env.VITE_SUPABASE_URL': '""', 'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': '""' },
+    define: { 'import.meta.env.VITE_API_URL': '""' },
     plugins: [{
       name: 'test-db',
       configureServer(vite) { attach(vite, store.rpc) },

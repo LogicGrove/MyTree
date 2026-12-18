@@ -28,11 +28,7 @@ jobs:
       - run: npm test
       - run: npx playwright install chromium --with-deps
       - run: npm run e2e
-      - name: Compilar la web
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: npm run build
+      - run: npm run build
       - name: Comprobar el origen de Pages
         id: pages
         env:

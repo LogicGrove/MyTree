@@ -11,7 +11,9 @@ exclude:
   - package-lock.json
   - playwright.config.mjs
   - src
-  - supabase
+  - deployment.json
+  - database
+  - server
   - tests
   - tsconfig.json
   - vite.config.mjs

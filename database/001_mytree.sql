@@ -1,7 +1,7 @@
 begin;
 
 create schema mytree_private;
-revoke all on schema mytree_private from public, anon, authenticated;
+revoke all on schema mytree_private from public;
 
 create table mytree_private.trees (
   code text primary key,
@@ -98,6 +98,5 @@ begin
 end;
 $$;
 
-revoke all on function public.mytree(text,jsonb) from public, anon, authenticated;
-grant execute on function public.mytree(text,jsonb) to anon;
+revoke all on function public.mytree(text,jsonb) from public;
 commit;

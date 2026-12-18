@@ -2,7 +2,7 @@
 
 [**Abrir MyTree en GitHub Pages**](https://logicgrove.github.io/MyTree/)
 
-Sin conexión a Supabase, la web publicada muestra un árbol de demostración. Puedes abrir bolas y probar las luces. Las invitaciones y los mensajes reales necesitan la configuración de abajo.
+Si `apiOrigin` está vacío, la web publicada muestra un árbol de demostración. Puedes abrir bolas y probar las luces. Las invitaciones y los mensajes reales necesitan la configuración de abajo.
 
 ## Cómo funciona
 
@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-Sin variables de Supabase, el servidor de desarrollo usa PostgreSQL en memoria (PGlite). Prueba la invitación en otra ventana del mismo equipo. **Reiniciar el servidor borra los árboles locales.**
+Sin `VITE_API_URL`, el servidor de desarrollo usa PostgreSQL en memoria (PGlite). Prueba la invitación en otra ventana del mismo equipo. **Reiniciar el servidor borra los árboles locales.**
 
 ```sh
 npm test
@@ -41,11 +41,18 @@ El [index.html de la raíz](index.html) y `assets/` son la web ya compilada. Edi
 - **Desde una rama**. En [Settings → Pages](https://github.com/LogicGrove/MyTree/settings/pages) elige **Deploy from a branch → main → / (root)**. Tras editar la web, ejecuta `npm run pages` y sube también `index.html` y `assets/`. El flujo comprueba que coincidan con el resultado de la compilación. El archivo `_config.yml` excluye los fuentes y las pruebas de la publicación.
 - **Con GitHub Actions**. Elige **GitHub Actions** como origen en la misma pantalla. [MyTree Pages](https://github.com/LogicGrove/MyTree/actions/workflows/pages.yml) prueba y publica `dist/` al subir cambios a `main`. También puedes pulsar **Run workflow** para volver a publicar tras cambiar la configuración. En este modo basta con subir los fuentes.
 
-### Activar los árboles compartidos
+## Árboles compartidos con Prisma
 
-1. Crea un proyecto Supabase y ejecuta una vez [la migración](supabase/migrations/001_mytree.sql) en su editor SQL. Deja `mytree_private` fuera de los esquemas expuestos. El cliente llama a `public.mytree` mediante la API de datos.
-2. En [Settings → Secrets and variables → Actions → Variables](https://github.com/LogicGrove/MyTree/settings/variables/actions) añade `VITE_SUPABASE_URL` (URL del proyecto, `https://…supabase.co`) y `VITE_SUPABASE_PUBLISHABLE_KEY` (clave pública `sb_publishable_…`). Ambas se incluyen en la web. Nunca uses una clave secreta ni `service_role`.
-3. Si publicas con **GitHub Actions**, vuelve a ejecutar **MyTree Pages**. Si publicas desde **main**, añade también esas dos variables a `.env.local` en la raíz y ejecuta `npm run pages`. Sube los archivos generados, sin incluir `.env.local`.
-4. Abre la web, crea un árbol y prueba la invitación en otro dispositivo.
+La web estática se sirve desde GitHub Pages. El [servidor](server/start.mjs) de Prisma Compute recibe las peticiones y llama a una función parametrizada en Prisma Postgres. La base comprueba la clave privada y la fecha de apertura en cada lectura. Los invitados solo reciben el nombre del árbol, su fecha, la zona horaria y los identificadores y colores de las bolas.
 
-Si configuras `.env.local`, reinicia Vite. El servidor de desarrollo también usará la base remota. Para volver a la base temporal, retira ambas variables y reinicia Vite.
+### Configuración inicial
+
+1. Crea un proyecto en Prisma con una base PostgreSQL vacía. Aplica una sola vez [la migración](database/001_mytree.sql) con la conexión directa. El usuario del servidor debe poder ejecutar `public.mytree(text,jsonb)`. El propietario de la función ya tiene ese permiso.
+2. En Prisma Compute, guarda la cadena de conexión PostgreSQL con TLS como `DATABASE_URL` en **Production**. Para el tráfico de la aplicación usa la conexión agrupada. No guardes credenciales en Git, en GitHub Pages ni en variables `VITE_*`. Las vistas previas deben usar bases independientes.
+3. Enlaza el proyecto a `LogicGrove/MyTree` con Prisma Builds. En cada actualización de `main`, el servicio usa `npm run build` y `npm start`. Prisma proporciona `PORT`. El origen web permitido es `https://logicgrove.github.io`. Para otro dominio configura `SITE_ORIGIN` con el origen exacto sin ruta.
+4. Una vez verificada la API, pon su origen HTTPS público en `apiOrigin` dentro de [deployment.json](deployment.json), sin barra al final. Ejecuta `npm run pages` y sube la configuración junto con el HTML y los recursos actualizados. La web llama a `POST /rest/v1/rpc/mytree`.
+5. Crea un árbol de prueba. Abre la invitación en una sesión independiente, cuelga una nota y actualiza la vista privada. Antes de Navidad debe aparecer la bola y quedar bloqueada la lectura.
+
+### Desarrollo
+
+Para probar el servidor con una base separada, define `DATABASE_URL` en el entorno del servidor, configura `SITE_ORIGIN` con el origen local de Vite y ejecuta `npm start`. En el cliente puedes usar `VITE_API_URL=http://127.0.0.1:3000` en `.env.local`. Quita esa variable antes de generar la versión pública.
