@@ -62,7 +62,7 @@ nav button { width: 44px; background: #09263b70; font-size: 1.5rem }
 .gold { --light: #fff1a7; --tone: #f3b440; --dark: #a75419 }
 .ice { --light: #eeffff; --tone: #65c5dc; --dark: #22648c }
 .rose { --light: #ffe2e6; --tone: #f18eaa; --dark: #9c315c }
-.ornament { position: absolute; width: 12%; min-width: 42px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; display: grid; place-items: center; padding: 0 }
+.ornament { position: absolute; width: 12%; min-width: 42px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; display: grid; grid-template-columns: 1fr; place-items: center; padding: 0 }
 .ornament span, .shade span, .bauble {
   display: block; position: relative; width: 77%; aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(ellipse at 28% 22%, #fffcf2 0 4%, transparent 8%), radial-gradient(circle at 37% 27%, var(--light), var(--tone) 42%, var(--dark) 80%, var(--tone));

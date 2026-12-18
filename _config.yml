@@ -1,0 +1,17 @@
+# GitHub Pages builds the root of main with Jekyll. Publish the Vite output only.
+exclude:
+  - AGENTS.md
+  - LICENSE
+  - README.md
+  - dev
+  - docs
+  - node_modules
+  - dist
+  - package.json
+  - package-lock.json
+  - playwright.config.mjs
+  - src
+  - supabase
+  - tests
+  - tsconfig.json
+  - vite.config.mjs

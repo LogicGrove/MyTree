@@ -1,5 +1,11 @@
 # MyTree
 
+[**Abrir MyTree en GitHub Pages**](https://logicgrove.github.io/MyTree/)
+
+Sin conexión a Supabase, la web publicada muestra un árbol de demostración. Puedes abrir bolas y probar las luces. Las invitaciones y los mensajes reales necesitan la configuración de abajo.
+
+## Cómo funciona
+
 Crea un árbol de Navidad sin cuenta. Comparte **solo la invitación** (`#a/CÓDIGO`) o el código de 12 caracteres. Tus invitados eligen una bola y dejan un mensaje firmado. Nunca ven las notas de los demás.
 
 Guarda tu **enlace privado** (`#mi/CÓDIGO/CLAVE`): es la única forma de recuperar el acceso. Quien lo tenga puede eliminar el árbol y, desde Navidad, leer y borrar mensajes. Si ya tenías la página abierta, pulsa **Actualizar** para ver las nuevas bolas o comprobar el desbloqueo.
@@ -30,9 +36,16 @@ Las pruebas usan bases temporales, incluida una con mensajes desbloqueados. `npm
 
 ## Publicar en GitHub Pages
 
-1. Crea un proyecto Supabase y ejecuta una vez [la migración](supabase/migrations/001_mytree.sql) en su editor SQL. Deja `mytree_private` fuera de los esquemas expuestos. El cliente llama a `public.mytree` mediante la API de datos.
-2. En GitHub → **Settings → Secrets and variables → Actions → Variables**, añade `VITE_SUPABASE_URL` (URL del proyecto, `https://…supabase.co`) y `VITE_SUPABASE_PUBLISHABLE_KEY` (clave pública `sb_publishable_…`). Ambas se incluyen en la web. Nunca uses una clave secreta ni `service_role`.
-3. En **Settings → Pages**, selecciona **GitHub Actions**. El flujo [MyTree Pages](.github/workflows/pages.yml) prueba y publica al subir cambios a `main` o al ejecutarlo manualmente.
-4. Abre la URL HTTPS publicada desde el móvil. Crea un árbol y abre la invitación en otro dispositivo para comprobar que comparten los datos.
+El [index.html de la raíz](index.html) y `assets/` son la web ya compilada. Edita [src/index.html](src/index.html) y el resto de `src/`. Vite genera rutas relativas para que todo cargue dentro de `/MyTree/`.
 
-Para usar Supabase durante el desarrollo, pon las mismas variables en `.env.local` y reinicia Vite. Con esa configuración, las acciones afectan a la base remota.
+- **Desde una rama**. En [Settings → Pages](https://github.com/LogicGrove/MyTree/settings/pages) elige **Deploy from a branch → main → / (root)**. Tras editar la web, ejecuta `npm run pages` y sube también `index.html` y `assets/`. El flujo comprueba que coincidan con el resultado de la compilación. El archivo `_config.yml` excluye los fuentes y las pruebas de la publicación.
+- **Con GitHub Actions**. Elige **GitHub Actions** como origen en la misma pantalla. [MyTree Pages](https://github.com/LogicGrove/MyTree/actions/workflows/pages.yml) prueba y publica `dist/` al subir cambios a `main`. También puedes pulsar **Run workflow** para volver a publicar tras cambiar la configuración. En este modo basta con subir los fuentes.
+
+### Activar los árboles compartidos
+
+1. Crea un proyecto Supabase y ejecuta una vez [la migración](supabase/migrations/001_mytree.sql) en su editor SQL. Deja `mytree_private` fuera de los esquemas expuestos. El cliente llama a `public.mytree` mediante la API de datos.
+2. En [Settings → Secrets and variables → Actions → Variables](https://github.com/LogicGrove/MyTree/settings/variables/actions) añade `VITE_SUPABASE_URL` (URL del proyecto, `https://…supabase.co`) y `VITE_SUPABASE_PUBLISHABLE_KEY` (clave pública `sb_publishable_…`). Ambas se incluyen en la web. Nunca uses una clave secreta ni `service_role`.
+3. Si publicas con **GitHub Actions**, vuelve a ejecutar **MyTree Pages**. Si publicas desde **main**, añade también esas dos variables a `.env.local` en la raíz y ejecuta `npm run pages`. Sube los archivos generados, sin incluir `.env.local`.
+4. Abre la web, crea un árbol y prueba la invitación en otro dispositivo.
+
+Si configuras `.env.local`, reinicia Vite. El servidor de desarrollo también usará la base remota. Para volver a la base temporal, retira ambas variables y reinicia Vite.

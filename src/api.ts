@@ -3,9 +3,10 @@ export type Ornament = { id: string; color: 'ruby' | 'gold' | 'ice' | 'rose' }
 export type Tree = { name: string; opensAt: string; zone: string; open: boolean; items: Ornament[] }
 export type Note = { author: string; message: string }
 
-const url = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
+const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const local = import.meta.env.DEV && !url && !key
+export const demo = !local && !url && !key
 
 const errors: Record<string, string> = {
   missing: 'Árbol no encontrado',
@@ -18,7 +19,7 @@ async function rpc<T>(operation: string, payload: Access | Record<string, unknow
   if (!local && (!url || !key?.startsWith('sb_publishable_'))) {
     throw new Error('Falta configurar la conexión con Supabase.')
   }
-  const response = await fetch(`${local ? '' : url}/rest/v1/rpc/mytree`, {
+  const response = await fetch(`${local ? '' : url.replace(/\/$/, '')}/rest/v1/rpc/mytree`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(!local && { apikey: key }) },
     body: JSON.stringify({ operation, payload }),

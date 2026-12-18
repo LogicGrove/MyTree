@@ -6,7 +6,10 @@ const spots = [
   [201, 414], [307, 415], [102, 487], [196, 500], [293, 497], [393, 485],
 ]
 export const pageSize = spots.length
-const colors = ['ruby', 'gold', 'ice', 'rose']
+const colors = ['ruby', 'gold', 'ice', 'rose'] as const
+export const examples = [0,2,1,1,0,3,3,2,0,2,1,0].map((shade, i) => ({
+  id: String(i), color: colors[shade],
+}))
 const sparkle = 'M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12'
 
 function random(seed: number) {
@@ -85,12 +88,12 @@ function gift(x: number, y: number, w: number, h: number, color: string, ribbon:
   </g>`
 }
 
-export function tree(items: Ornament[], demo: boolean, owner: boolean) {
-  const ornaments = (demo ? spots.map((_, i) => ({ color: colors[[0,2,1,1,0,3,3,2,0,2,1,0][i]] })) : items)
+export function tree(items: Ornament[], interactive: boolean) {
+  const ornaments = items
     .map(({color}, i) => {
       const [x,y] = spots[i]
       const attr = `class="ornament ${color}" style="left:${x/5}%;top:${y/6}%" `
-      return owner ? `<button ${attr}aria-label="Bola ${i+1}"><span></span></button>` : `<div ${attr}><span></span></div>`
+      return interactive ? `<button ${attr}aria-label="Bola ${i+1}"><span></span></button>` : `<div ${attr}><span></span></div>`
     })
   return `<div class="tree">
     <svg viewBox="0 0 500 600" aria-hidden="true">

@@ -2,8 +2,8 @@ import '@fontsource-variable/fraunces'
 import '@fontsource-variable/fraunces/wght-italic.css'
 import '@fontsource-variable/nunito-sans'
 import './style.css'
-import { api, local, type Access, type Tree } from './api'
-import { landscape, pageSize, tree } from './art'
+import { api, demo, local, type Access, type Tree } from './api'
+import { examples, landscape, pageSize, tree } from './art'
 import { reveal, setupLights } from './reveal'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
@@ -44,7 +44,8 @@ $('#help').onclick = () => modal('Cómo funciona', `
     <li>Crea un árbol con tu nombre y guarda tu enlace privado.</li>
     <li>Comparte solo la invitación. Cada persona podrá colgar una bola con un mensaje.</li>
     <li>El 25 de diciembre, abre tu enlace privado. Agita el móvil y gíralo para leer cada nota, o usa los botones.</li>
-  </ol>${local ? '<p>Modo local: los árboles duran hasta que se reinicie el servidor.</p>' : ''}`)
+  </ol>${local ? '<p>Modo local: los árboles duran hasta que se reinicie el servidor.</p>' : ''}
+  ${demo ? '<p>En esta demostración solo puedes abrir notas de ejemplo. Para crear y compartir árboles hace falta conectar la base de datos.</p>' : ''}`)
 
 function modal(title: string, html: string) {
   activeModal.abort()
@@ -80,10 +81,31 @@ function form(title: string, html: string, submit: string, run: (data: FormData)
   }
 }
 
+function previewTree() {
+  const wishes = [
+    'Que este año nos sobren las sobremesas y nos falten las prisas.',
+    'Ojalá siempre haya sitio para una silla más en nuestra mesa.',
+    'Por otro año de canciones en el coche y de perdernos juntos.',
+    'Te guardo el último trozo de turrón. ¡Feliz Navidad!',
+  ]
+  $('.intro p').textContent = 'Toca una bola para leer un deseo de ejemplo. En esta demo aún no se pueden compartir árboles.'
+  const balls = scene.querySelectorAll<HTMLButtonElement>('button.ornament')
+  balls.forEach((ball, i) => {
+    ball.onclick = () => reveal(examples[i], modal, async () => {
+      modal('Un deseo de ejemplo', '<p class="letter"></p><button class="secondary" id="return">Volver al árbol</button>')
+      $('.letter').textContent = wishes[i % wishes.length]
+      $('#return').onclick = () => dialog.close()
+    })
+  })
+  actions.innerHTML = `<button class="primary" id="try">${icon('mail')} Abrir una bola</button>`
+  $('#try').onclick = () => balls[Math.floor(Math.random() * balls.length)].click()
+}
+
 function home() {
   intro.innerHTML = `<h1>Un árbol,<br><em>mil deseos.</em></h1>
     <p>Invita a tus personas favoritas a colgar mensajes que abrirás en Navidad.</p>`
-  scene.innerHTML = tree([], true, false)
+  scene.innerHTML = tree(examples, demo)
+  if (demo) return previewTree()
   actions.innerHTML = `<button class="primary" id="create">Crear mi árbol ${icon('arrow')}</button>
     <button class="glass" id="join">${icon('code')} Tengo un código</button>`
   $('#create').onclick = () => form('Crea tu árbol', `${nameField}
@@ -167,7 +189,7 @@ function showTree(access: Access, data: Tree) {
   const last = Math.max(0, Math.ceil(count / pageSize) - 1)
   page = Math.min(page, last)
   const items = data.items.slice(page*pageSize, (page+1)*pageSize)
-  scene.innerHTML = tree(items, false, owner)
+  scene.innerHTML = tree(items, owner)
   scene.querySelectorAll<HTMLButtonElement>('button.ornament').forEach((ball, i) => {
     ball.onclick = () => {
       if (!data.open) {
@@ -215,9 +237,10 @@ async function render() {
   const match = /^(?:a\/([0-9A-F]{12})|mi\/([0-9A-F]{12})\/([a-f0-9-]{36}))$/.exec(path)
   actions.replaceChildren()
   intro.innerHTML = '<p role="status">Buscando tu árbol…</p>'
-  scene.innerHTML = tree([], false, false)
+  scene.innerHTML = tree([], false)
   try {
     if (!match) throw new Error('Enlace no válido')
+    if (demo) throw new Error('Los árboles compartidos aún no están disponibles en esta demo.')
     const access = match[1] ? { code: match[1] } : { code: match[2], key: match[3] }
     const data = await api.view(access)
     if (current === revision) showTree(access, data)

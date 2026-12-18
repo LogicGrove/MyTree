@@ -7,6 +7,7 @@ let server, store
 test.beforeAll(async () => {
   store = await database()
   server = await createServer({
+    root: 'src',
     configFile: false,
     server: { host: '127.0.0.1', port: 5318, strictPort: true },
     envDir: false,
