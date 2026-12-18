@@ -1,11 +1,11 @@
 export type Access = { code: string; key?: string }
 export type Ornament = { id: string; color: 'ruby' | 'gold' | 'ice' | 'rose' }
-export type Tree = { name: string; opensAt: string; zone: string; open: boolean; items: Ornament[] }
+export type Tree = { design: number; name: string; opensAt: string; zone: string; open: boolean; items: Ornament[] }
 export type Note = { author: string; message: string }
 
 const url = import.meta.env.VITE_API_URL
 export const local = import.meta.env.DEV && !url
-export const demo = !local && !url
+export const sharing = local || Boolean(url)
 
 const errors: Record<string, string> = {
   missing: 'Árbol no encontrado',
@@ -31,8 +31,8 @@ async function rpc<T>(operation: string, payload: Access | Record<string, unknow
 }
 
 export const api = {
-  create: (name: string) => rpc<Required<Access>>('create', {
-    name, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  create: (name: string, design: number) => rpc<Required<Access>>('create', {
+    name, design, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   }),
   view: (access: Access) => rpc<Tree>('view', access),
   send: (code: string, note: Note, color: string) => rpc('send', { code, ...note, color }),

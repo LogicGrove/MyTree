@@ -27,6 +27,10 @@ test.afterAll(async () => {
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 test('two sessions: invite by link or code, send a sealed note and delete the tree', async ({ page, browser }) => {
   await page.goto('/')
+  await expect(page.locator('.ornament')).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Luna' }).check()
+  const design = await page.locator('.tree').getAttribute('data-design')
+  expect(design).not.toBe('0')
   await expect(button(page, 'Crear mi árbol')).toBeVisible()
   await button(page, 'Crear mi árbol').click()
   await page.getByLabel('Tu nombre').fill('Nora')
@@ -44,6 +48,7 @@ test('two sessions: invite by link or code, send a sealed note and delete the tr
 
   const guest = await browser.newPage()
   await guest.goto(invite)
+  await expect(guest.locator('.tree')).toHaveAttribute('data-design', design)
   await expect(guest.getByRole('heading', { name: /Nora/ })).toBeVisible()
   await button(guest, 'Dejar un mensaje').click()
   await guest.getByLabel('Tu nombre').fill('Pepe')

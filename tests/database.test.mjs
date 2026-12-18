@@ -42,7 +42,7 @@ test('no client date or private key unlocks early; guests never see the letter',
   await db.query("update mytree_private.trees set opens_at = now() where code=$1", [owner.code])
   const visible = await rpc('view', guest)
   assert.notEqual(visible.opensAt, tree.opensAt)
-  assert.deepEqual(visible, { name: 'Luz', zone: 'Europe/Madrid', opensAt: visible.opensAt, open: true, items: tree.items })
+  assert.deepEqual(visible, { name: 'Luz', design: 0, zone: 'Europe/Madrid', opensAt: visible.opensAt, open: true, items: tree.items })
   await assert.rejects(rpc('read', { ...guest, id }), /denied/)
   assert.deepEqual(await rpc('read', { ...owner, id }), { author: 'Tom', message: 'Nos vemos en casa' })
 })
@@ -68,5 +68,14 @@ test('reject invalid zones, empty messages, unknown colors and oversized text', 
   const { code } = await create()
   for (const extra of [{ message: ' \n' }, { message: 'x'.repeat(601) }, { color: 'gray' }, { author: '' }]) {
     await assert.rejects(rpc('send', { code, ...note, ...extra }), /invalid/)
+  }
+})
+
+test('only the creator chooses the shared design and new trees have no notes', async () => {
+  const owner = await rpc('create', { name: 'Leo', zone: 'UTC', design: 35 })
+  assert.equal((await rpc('view', { code: owner.code })).design, 35)
+  assert.deepEqual((await rpc('view', owner)).items, [])
+  for (const design of [-1, 36, 'NaN', 0.1]) {
+    await assert.rejects(rpc('create', { name: 'Leo', zone: 'UTC', design }), /invalid/)
   }
 })

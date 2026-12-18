@@ -8,7 +8,8 @@ create table mytree_private.trees (
   key_hash bytea not null,
   name text not null,
   zone text not null,
-  opens_at timestamptz not null
+  opens_at timestamptz not null,
+  design smallint not null check (design between 0 and 35)
 );
 create table mytree_private.messages (
   id uuid primary key default gen_random_uuid(),
@@ -42,6 +43,9 @@ declare
   result jsonb;
 begin
   if operation = 'create' then
+    if coalesce(payload->>'design', '0') !~ '^([0-9]|[12][0-9]|3[0-5])$'
+    then raise exception 'invalid'; end if;
+    t.design := coalesce(payload->>'design', '0')::smallint;
     t.name := btrim(payload->>'name');
     t.zone := payload->>'zone';
     if t.name is null or t.name !~ '[^[:space:]]' or length(t.name) > 32
@@ -78,7 +82,7 @@ begin
       select jsonb_agg(jsonb_build_object('id', id, 'color', color) order by sent_at, id)
         into result from mytree_private.messages where tree_code = t.code;
       return jsonb_build_object(
-        'name', t.name, 'zone', t.zone, 'opensAt', t.opens_at,
+        'name', t.name, 'design', t.design, 'zone', t.zone, 'opensAt', t.opens_at,
         'open', statement_timestamp() >= t.opens_at, 'items', coalesce(result, '[]')
       );
     when 'read' then

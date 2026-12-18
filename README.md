@@ -2,9 +2,17 @@
 
 [**Abrir MyTree en GitHub Pages**](https://logicgrove.github.io/MyTree/)
 
-Si `apiOrigin` está vacío, la web publicada muestra un árbol de demostración. Puedes abrir bolas y probar las luces. Las invitaciones y los mensajes reales necesitan la configuración de abajo.
+Cada árbol empieza vacío. Elige uno de cuatro colores, una estrella, una luna o un corazón y uno de tres tipos de luces. La vista previa muestra el diseño que recibirán tus invitados. Cada bola corresponde a una nota escrita por una persona.
 
-## Cómo funciona
+## Prueba inmediata
+
+Pulsa **Crear árbol de prueba**, escribe tu nombre y usa **Añadir nota**. Elige el color de la bola y pulsa **Colgar en el árbol**. Toca la bola para leerla al instante. Con **Editar diseño** y **Continuar mi prueba** puedes cambiar el aspecto sin perder las notas.
+
+La prueba se guarda en el navegador de este dispositivo. Otras personas que usen el mismo perfil podrán verla. Puedes eliminar notas o borrar la prueba completa. Borrar los datos del sitio también elimina la prueba.
+
+El editor y la prueba funcionan en GitHub Pages sin servidor. Los controles de invitación aparecen al configurar `apiOrigin` en [deployment.json](deployment.json). Las pruebas nunca se envían a la base de datos.
+
+## Árbol compartido
 
 Crea un árbol de Navidad sin cuenta. Comparte **solo la invitación** (`#a/CÓDIGO`) o el código de 12 caracteres. Tus invitados eligen una bola y dejan un mensaje firmado. Nunca ven las notas de los demás.
 
@@ -13,6 +21,10 @@ Guarda tu **enlace privado** (`#mi/CÓDIGO/CLAVE`): es la única forma de recupe
 El servidor permite leer desde las 00:00 del 25 de diciembre en la zona horaria del creador al crear el árbol. Si lo creas el 25, se abre ese día; desde el 26, los árboles nuevos esperan a la Navidad siguiente. Los ya abiertos siguen disponibles.
 
 Toca una bola, agita el móvil y gíralo en horizontal para desplegar el papel. También puedes pulsar **Abrir sin agitar** y **Desplegar papel**. La bombilla permite controlar las luces manualmente. El movimiento, la vibración y la luz ambiental dependen del dispositivo, del navegador y de sus permisos.
+
+## Interfaz
+
+El panel utiliza un mapa de desplazamiento SVG calculado al cambiar de tamaño y desenfoque del fondo. La textura mide como máximo 240 píxeles por lado. El diseño mantiene un fondo legible sin filtros y respeta las preferencias de movimiento y transparencia reducidos.
 
 ## Probar en local
 
@@ -43,7 +55,7 @@ El [index.html de la raíz](index.html) y `assets/` son la web ya compilada. Edi
 
 ## Árboles compartidos con Prisma
 
-La web estática se sirve desde GitHub Pages. El [servidor](server/start.mjs) de Prisma Compute recibe las peticiones y llama a una función parametrizada en Prisma Postgres. La base comprueba la clave privada y la fecha de apertura en cada lectura. Los invitados solo reciben el nombre del árbol, su fecha, la zona horaria y los identificadores y colores de las bolas.
+La web estática se sirve desde GitHub Pages. El [servidor](server/start.mjs) de Prisma Compute recibe las peticiones y llama a una función parametrizada en Prisma Postgres. La base comprueba la clave privada y la fecha de apertura en cada lectura. Los invitados solo reciben el nombre del árbol, su fecha, la zona horaria, el diseño y los identificadores y colores de las bolas.
 
 ### Configuración inicial
 

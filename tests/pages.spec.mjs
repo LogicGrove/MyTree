@@ -25,7 +25,7 @@ async function withBuild(apiOrigin, run) {
   }
 }
 
-test('Pages serves the production demo under /MyTree/ without a backend', async ({ page }) => {
+test('Pages starts empty and saves a personal instant test without network requests', async ({ page }) => {
   await withBuild('', async url => {
     const errors = []
     const resources = new Set()
@@ -45,13 +45,33 @@ test('Pages serves the production demo under /MyTree/ without a backend', async 
 
     await page.goto(url)
     await expect(page.locator('.tree > svg')).toBeVisible()
-    await expect(page.locator('button.ornament span').first()).toBeVisible()
+    await expect(page.locator('.ornament')).toHaveCount(0)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     expect([...resources]).toEqual(expect.arrayContaining(['script', 'stylesheet', 'font']))
-    for (const name of ['Bola 1', 'Abrir sin agitar', 'Desplegar papel']) {
-      await page.getByRole('button', { name, exact: true }).click({ timeout: 5000 })
-    }
-    await expect(page.locator('.letter')).toBeVisible()
+    await page.getByRole('radio', { name: 'Lila' }).check()
+    await page.getByRole('radio', { name: 'Luna' }).check()
+    const design = await page.locator('.tree').getAttribute('data-design')
+    expect(design).not.toBe('0')
+    await page.locator('#trial').click()
+    await page.getByLabel('Tu nombre').fill('Luz')
+    await page.locator('form button').click()
+    await expect(page.getByText('0 mensajes')).toBeVisible()
+    await expect(page.locator('#links')).toHaveCount(0)
+    await page.locator('#send').click()
+    await page.getByLabel('Tu mensaje').fill('Mi nota <b>sin etiquetas</b>')
+    await page.getByLabel('Azul', { exact: true }).check()
+    await page.locator('form button').click()
+    await page.reload()
+    await expect(page.locator('.tree')).toHaveAttribute('data-design', design)
+    await expect(page.locator('button.ornament.ice')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Bola 1' }).click()
+    await expect(page.locator('.letter')).toHaveText('Mi nota <b>sin etiquetas</b>')
+    await page.locator('#remove').click()
+    await page.locator('form button').click()
+    await expect(page.getByText('0 mensajes')).toBeVisible()
+    await page.locator('#delete').click()
+    await page.locator('form button').click()
+    await expect(page.locator('#trial')).toBeVisible()
     expect(errors).toEqual([])
   })
 })
