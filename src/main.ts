@@ -57,19 +57,23 @@ function modal(title: string, html: string) {
   return activeModal.signal
 }
 
-function form(title: string, html: string, submit: string, run: (data: FormData) => Promise<void>) {
-  modal(title, `<form>${html}<button class="primary">${submit}</button></form>`)
+function form(title: string, html: string, submit: string, run: (data: FormData) => Promise<() => void>) {
+  const signal = modal(title, `<form>${html}<button class="primary">${submit}</button></form>`)
   const form = $<HTMLFormElement>('form')
   form.onsubmit = async e => {
     e.preventDefault()
+    const current = revision
+    const hash = location.hash
+    const active = () => !signal.aborted && dialog.open && current === revision && hash === location.hash
     const button = form.querySelector('button')!
     if (button.disabled) return
     button.disabled = true
     $('[role=alert]').textContent = ''
     try {
-      await run(new FormData(form))
+      const onSuccess = await run(new FormData(form))
+      if (active()) onSuccess()
     } catch (error) {
-      if (form.isConnected) $('[role=alert]').textContent = errorText(error)
+      if (active()) $('[role=alert]').textContent = errorText(error)
     } finally {
       button.disabled = false
     }
@@ -86,14 +90,16 @@ function home() {
     <p>Los mensajes se abrirán el 25 de diciembre a las 00:00 (${Intl.DateTimeFormat().resolvedOptions().timeZone}).</p>`,
   'Crear árbol', async data => {
     const access = await api.create(String(data.get('person')))
-    history.pushState(null, '', link(`mi/${access.code}/${access.key}`))
-    page = 0
-    void render()
-    links(access)
+    return () => {
+      history.pushState(null, '', link(`mi/${access.code}/${access.key}`))
+      page = 0
+      void render()
+      links(access)
+    }
   })
   $('#join').onclick = () => form('Visita un árbol',
     `<label>Código del árbol<input required name="code" maxlength="12" pattern="[a-fA-F0-9]{12}" placeholder="12 caracteres" autocapitalize="characters"></label>`,
-    'Ver árbol', async data => { location.hash = `a/${String(data.get('code')).toUpperCase()}` })
+    'Ver árbol', async data => () => { location.hash = `a/${String(data.get('code')).toUpperCase()}` })
 }
 
 function links(access: Access) {
@@ -124,7 +130,7 @@ function links(access: Access) {
   $('#delete').onclick = () => form('¿Eliminar árbol?', '<p>Se perderán todos los mensajes y ambos enlaces dejarán de funcionar. No podrás recuperarlos.</p>', 'Sí, eliminar',
     async () => {
       await api.delete(access)
-      location.replace(link(''))
+      return () => location.replace(link(''))
     })
 }
 
@@ -136,17 +142,20 @@ function write(code: string) {
       `<label class="shade ${color}"><input type="radio" name="color" aria-label="${label}" value="${color}" ${color === 'ruby' ? 'checked' : ''}><span></span></label>`).join('')}</fieldset>`,
   'Colgar en el árbol', async data => {
     await api.send(code, { author: String(data.get('person')), message: String(data.get('message')) }, String(data.get('color')))
-    page = Infinity
-    void render()
-    modal('¡Mensaje colgado!', '<p>Solo quien tenga el enlace privado podrá leerlo a partir de Navidad.</p><button class="primary" id="done">Ver árbol</button>')
-    $('#done').onclick = () => dialog.close()
+    return () => {
+      page = Infinity
+      void render()
+      modal('¡Mensaje colgado!', '<p>Solo quien tenga el enlace privado podrá leerlo a partir de Navidad.</p><button class="primary" id="done">Ver árbol</button>')
+      $('#done').onclick = () => dialog.close()
+    }
   })
 }
 
 function showTree(access: Access, data: Tree) {
   const count = data.items.length
   const owner = Boolean(access.key)
-  const year = new Date(data.opensAt).toLocaleDateString('es', { year: 'numeric', timeZone: data.zone })
+  // Christmas midnight always falls in the same year in UTC, even on older time zone databases.
+  const year = new Date(data.opensAt).getUTCFullYear()
   const date = `25 de diciembre de ${year} · 00:00 (${data.zone})`
   intro.innerHTML = `<div class="count"></div><h1>Árbol de<br><em></em></h1><p></p>`
   $('.count').textContent = `${count} ${count === 1 ? 'mensaje' : 'mensajes'}`
@@ -159,7 +168,7 @@ function showTree(access: Access, data: Tree) {
   page = Math.min(page, last)
   const items = data.items.slice(page*pageSize, (page+1)*pageSize)
   scene.innerHTML = tree(items, false, owner)
-  scene.querySelectorAll<HTMLButtonElement>('.ornament').forEach((ball, i) => {
+  scene.querySelectorAll<HTMLButtonElement>('button.ornament').forEach((ball, i) => {
     ball.onclick = () => {
       if (!data.open) {
         modal('Una sorpresa de Navidad', `<p>Se abre el ${date}.</p>`)
@@ -177,8 +186,10 @@ function showTree(access: Access, data: Tree) {
         $('#remove').onclick = () => form('¿Eliminar mensaje?', '<p>Se quitará esta bola del árbol. No podrás recuperar su mensaje.</p>', 'Sí, eliminar',
           async () => {
             await api.remove(access, item.id)
-            dialog.close()
-            void render()
+            return () => {
+              dialog.close()
+              void render()
+            }
           })
       })
     }

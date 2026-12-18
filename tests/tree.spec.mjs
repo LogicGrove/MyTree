@@ -73,10 +73,74 @@ test('two sessions: invite by link or code, send a sealed note and delete the tr
   await guest.close()
 })
 
-async function christmas(page) {
+async function openTree() {
   const { code, key } = await store.rpc('create', { name: 'Leo', zone: 'UTC' })
   await store.rpc('send', { code, color: 'ice', author: 'Lola', message: '¡Feliz <Navidad>!' })
   await store.db.query('update mytree_private.trees set opens_at=now() where code=$1', [code])
+  return { code, key }
+}
+
+test('guest taps cannot start the reveal after Christmas', async ({ page }) => {
+  const { code } = await openTree()
+  await page.goto(`/#a/${code}`)
+  await page.locator('.ornament').click()
+  expect(await page.getByRole('dialog').isVisible()).toBe(false)
+  await expect(button(page, 'Dejar un mensaje')).toBeVisible()
+})
+
+test('guests can visit even when their browser lacks the creator’s time zone', async ({ page }) => {
+  const { code } = await store.rpc('create', { name: 'Leo', zone: 'UTC' })
+  await store.db.query(`update mytree_private.trees
+    set zone='Region/New_City', opens_at='2099-12-24T11:00:00Z' where code=$1`, [code])
+  await page.goto(`/#a/${code}`)
+  await expect(page.locator('.intro')).toContainText('25 de diciembre de 2099 · 00:00 (Region/New_City)')
+  await expect(button(page, 'Dejar un mensaje')).toBeVisible()
+})
+
+async function submitWithDelayedReply(page, label) {
+  const pending = Promise.withResolvers()
+  await page.route('**/rest/v1/rpc/mytree', route => pending.resolve(route), { times: 1 })
+  const submit = button(page, label)
+  // The original button is re-enabled in finally, even after its dialog has gone.
+  await submit.evaluate(element => { window.submitted = element })
+  await submit.click()
+  const route = await pending.promise
+  const response = await route.fetch()
+  expect(response.ok()).toBe(true)
+  return async () => {
+    await route.fulfill({ response })
+    await page.waitForFunction(() => !window.submitted.disabled)
+  }
+}
+
+test('late creation cannot redirect away from another tree', async ({ page }) => {
+  const { code } = await openTree()
+  await page.goto('/')
+  await button(page, 'Crear mi árbol').click()
+  await page.getByLabel('Tu nombre').fill('Nora')
+  const reply = await submitWithDelayedReply(page, 'Crear árbol')
+  await page.evaluate(code => { location.hash = `a/${code}` }, code)
+  await expect(button(page, 'Dejar un mensaje')).toBeVisible()
+  await reply()
+  expect(page.url()).toContain(`#a/${code}`)
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
+
+test('late send cannot replace a different dialog on the same tree', async ({ page }) => {
+  const { code } = await openTree()
+  await page.goto(`/#a/${code}`)
+  await button(page, 'Dejar un mensaje').click()
+  await page.getByLabel('Tu nombre').fill('Nora')
+  await page.getByLabel('Tu mensaje').fill('Feliz año')
+  const reply = await submitWithDelayedReply(page, 'Colgar en el árbol')
+  await button(page, 'Cerrar').click()
+  await button(page, 'Cómo funciona').click()
+  await reply()
+  expect(await page.getByRole('dialog').textContent()).toContain('Cómo funciona')
+})
+
+async function christmas(page) {
+  const { code, key } = await openTree()
   await page.goto(`/#mi/${code}/${key}`)
   await button(page, 'Bola 1').click()
   await expect(page.getByRole('dialog')).toContainText('Agita')
