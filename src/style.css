@@ -49,7 +49,15 @@ nav button { width: 44px; background: #09263b70; font-size: 1.5rem }
 .scene { grid-area: 1/2/3/3; display: grid; place-items: center; min-width: 0 }
 .tree { width: min(100%,69svh); aspect-ratio: 5/6; position: relative; isolation: isolate }
 .tree > svg { width: 100%; display: block; overflow: visible }
-.halo { opacity: .58 }
+.halo { opacity: 0; transition: opacity .5s }
+#landscape { transition: filter .6s }
+#lights { padding: 0; width: 44px }
+.night #lights { background: #ffe192; color: #17314a; box-shadow: 0 0 25px #ffc44c7a }
+.night #landscape { filter: brightness(.43) saturate(1.3) }
+.night .halo { opacity: 1 }
+.night .halo + circle { fill: white; r: 5px }
+.night nav { color: white }
+.night nav button { color: var(--navy) }
 .ruby { --light: #ff8774; --tone: #e02a34; --dark: #761833 }
 .gold { --light: #fff1a7; --tone: #f3b440; --dark: #a75419 }
 .ice { --light: #eeffff; --tone: #65c5dc; --dark: #22648c }
@@ -68,7 +76,7 @@ button.ornament:hover span { scale: 1.12 }
 dialog { color: var(--navy); background: #fff9ed; border: 1px solid #fff; padding: 2rem; width: min(420px, 94vw); border-radius: 28px; max-height: 91dvh; box-shadow: 0 30px 80px #06172572; text-align: left }
 dialog::backdrop { background: #041628a8; backdrop-filter: blur(7px) }
 .close { position: absolute; right: 7px; top: 7px; font-size: 1.7rem; width: 44px }
-h2 { font: 600 1.83rem/1.1 var(--serif); letter-spacing: -.04em; margin: 0 20px .5rem 0 }
+h2 { font: 600 1.83rem/1.1 var(--serif); letter-spacing: -.04em; margin: 0 20px .5rem 0; overflow-wrap: anywhere }
 form, #content { display: flex; flex-direction: column; gap: 16px }
 dialog p { color: #475f6f; font-size: .97rem; overflow-wrap: anywhere }
 dialog p:empty { display: none }
@@ -84,6 +92,14 @@ fieldset { margin: 0; padding: 0; border: none }
 .shade input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0 }
 .shade:has(:checked) { outline: 2px solid #175457 }
 .shade:focus-within { outline: 3px solid #dd8a23 }
+.bauble { width: 98px; margin: 26px auto 16px; transform-origin: 50% -10%; animation: sway 1s ease-in-out infinite alternate }
+@keyframes sway { from { transform: rotate(-12deg) } to { transform: rotate(12deg) } }
+progress { width: 100%; accent-color: #b62239 }
+.folded { width: 155px; height: 98px; display: grid; place-items: center; margin: 18px auto; rotate: -7deg; color: #be2639; font-size: 2rem; background: linear-gradient(32deg,#ffefd1 49%,transparent 50%),linear-gradient(-32deg,#fbe5be 49%,#fffdf7 50%); box-shadow: 0 7px 22px #9a6f4444; animation: release .55s ease-out }
+@keyframes release { from { scale: .3; rotate: 20deg; opacity: 0 } }
+dialog:has(.letter) { width: min(94vw,640px) }
+dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); color: var(--navy); padding: 16px; background: linear-gradient(90deg,#fffcf5,#f7edda 50%,#fffdf8 51%); box-shadow: 0 3px 12px #9a6f4422; animation: unfold .48s ease-out }
+@keyframes unfold { from { transform: perspective(500px) rotateX(-65deg) scaleX(.55); opacity: 0 } }
 
 @media (max-width: 1050px) and (orientation: landscape) {
   main { width: 91%; grid-template-columns: 50% 50% }

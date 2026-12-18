@@ -72,3 +72,68 @@ test('two sessions: invite by link or code, send a sealed note and delete the tr
   await expect(guest.getByText('Árbol no encontrado')).toBeVisible()
   await guest.close()
 })
+
+async function christmas(page) {
+  const { code, key } = await store.rpc('create', { name: 'Leo', zone: 'UTC' })
+  await store.rpc('send', { code, color: 'ice', author: 'Lola', message: '¡Feliz <Navidad>!' })
+  await store.db.query('update mytree_private.trees set opens_at=now() where code=$1', [code])
+  await page.goto(`/#mi/${code}/${key}`)
+  await button(page, 'Bola 1').click()
+  await expect(page.getByRole('dialog')).toContainText('Agita')
+  return code
+}
+
+test('touch fallback keeps note folded until requested and allows confirmed removal', async ({ page }) => {
+  await page.addInitScript(() => { window.DeviceMotionEvent = undefined })
+  const code = await christmas(page)
+  await button(page, 'Abrir sin agitar').click()
+  await expect(page.getByRole('dialog')).toContainText('horizontal')
+  await expect(page.locator('body')).not.toContainText('Lola')
+  await button(page, 'Desplegar papel').click()
+  await expect(page.getByText('¡Feliz <Navidad>!')).toBeVisible()
+  await expect(page.getByRole('dialog')).toContainText('Lola')
+  await button(page, 'Eliminar mensaje').click()
+  await button(page, 'Sí, eliminar').click()
+  await expect(page.getByText('0 mensajes')).toBeVisible()
+  expect((await store.rpc('view', { code })).items).toEqual([])
+})
+
+test('shaking builds vibration, then landscape reveals the note', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.pulses = []
+    navigator.vibrate = n => window.pulses.push(n)
+    window.DeviceMotionEvent = { requestPermission: async () => 'granted' }
+  })
+  await christmas(page)
+  await page.evaluate(async () => {
+    for (let i = 0; i < 16; i++) {
+      const event = new Event('devicemotion')
+      Object.assign(event, { accelerationIncludingGravity: { x: (i % 2 ? -1 : 1) * (6+i), y: 0, z: 9.8 } })
+      window.dispatchEvent(event)
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  })
+  await expect(button(page, 'Desplegar papel')).toBeVisible()
+  const pulses = await page.evaluate(() => window.pulses.filter(n => n > 0))
+  expect(pulses.at(-1)).toBeGreaterThan(pulses[0])
+  await expect(page.locator('body')).not.toContainText('Lola')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(page.getByText('¡Feliz <Navidad>!')).toBeVisible()
+})
+
+test('low light turns on the lights and the manual switch overrides it', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AmbientLightSensor = class extends EventTarget {
+      illuminance = 5
+      start() { this.dispatchEvent(new Event('reading')) }
+      stop() {}
+    }
+  })
+  await page.goto('/')
+  const lights = button(page, 'Luces de Navidad')
+  await expect(lights).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.halo').first()).toHaveCSS('opacity', '1')
+  await lights.click()
+  await expect(lights).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.halo').first()).toHaveCSS('opacity', '0')
+})

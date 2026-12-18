@@ -4,6 +4,7 @@ import '@fontsource-variable/nunito-sans'
 import './style.css'
 import { api, local, type Access, type Tree } from './api'
 import { landscape, pageSize, tree } from './art'
+import { reveal, setupLights } from './reveal'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const dialog = $('dialog') as HTMLDialogElement
@@ -13,6 +14,7 @@ const scene = $('.scene')
 const actions = $('.actions')
 let revision = 0
 let page = 0
+let activeModal = new AbortController()
 
 const icons = {
   arrow: 'M4 12h16m-7-7 7 7-7 7',
@@ -28,9 +30,15 @@ const link = (fragment: string) => new URL(`#${fragment}`, location.href).href
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Inténtalo de nuevo.'
 
 $('#landscape').innerHTML = landscape()
+setupLights($<HTMLButtonElement>('#lights'))
 $('.close').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
-dialog.addEventListener('close', () => { if (!dialog.open) content.replaceChildren() })
+dialog.addEventListener('close', () => {
+  if (!dialog.open) {
+    activeModal.abort()
+    content.replaceChildren()
+  }
+})
 $('#help').onclick = () => modal('Cómo funciona', `
   <ol>
     <li>Crea un árbol con tu nombre y guarda tu enlace privado.</li>
@@ -39,11 +47,14 @@ $('#help').onclick = () => modal('Cómo funciona', `
   </ol>${local ? '<p>Modo local: los árboles duran hasta que se reinicie el servidor.</p>' : ''}`)
 
 function modal(title: string, html: string) {
+  activeModal.abort()
+  activeModal = new AbortController()
   $('[role=alert]').textContent = ''
   content.innerHTML = `<h2 id="modal-title"></h2>${html}`
   $('#modal-title').textContent = title
   if (!dialog.open) dialog.showModal()
   content.querySelector<HTMLElement>('input:not([readonly]), textarea, button')?.focus()
+  return activeModal.signal
 }
 
 function form(title: string, html: string, submit: string, run: (data: FormData) => Promise<void>) {
@@ -150,7 +161,26 @@ function showTree(access: Access, data: Tree) {
   scene.innerHTML = tree(items, false, owner)
   scene.querySelectorAll<HTMLButtonElement>('.ornament').forEach((ball, i) => {
     ball.onclick = () => {
-      modal('Una sorpresa de Navidad', `<p>Se abre el ${date}.</p>`)
+      if (!data.open) {
+        modal('Una sorpresa de Navidad', `<p>Se abre el ${date}.</p>`)
+        return
+      }
+      const item = items[i]
+      reveal(item, modal, async signal => {
+        const note = await api.read(access, item.id)
+        if (signal.aborted || !dialog.open) return
+        modal(`De ${note.author}`, `<p class="letter"></p>
+          <button class="secondary" id="return">Volver al árbol</button>
+          <button class="danger" id="remove">Eliminar mensaje</button>`)
+        $('.letter').textContent = note.message
+        $('#return').onclick = () => dialog.close()
+        $('#remove').onclick = () => form('¿Eliminar mensaje?', '<p>Se quitará esta bola del árbol. No podrás recuperar su mensaje.</p>', 'Sí, eliminar',
+          async () => {
+            await api.remove(access, item.id)
+            dialog.close()
+            void render()
+          })
+      })
     }
   })
   actions.innerHTML = (last ? `<nav><button aria-label="Anterior" ${!page ? 'disabled' : ''}>‹</button>${page+1} / ${last+1}<button aria-label="Siguiente" ${page === last ? 'disabled' : ''}>›</button></nav>` : '') +
