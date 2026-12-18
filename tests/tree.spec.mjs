@@ -207,3 +207,128 @@ test('low light turns on the lights and the manual switch overrides it', async (
   await expect(lights).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('.halo').first()).toHaveCSS('opacity', '0')
 })
+
+async function trialWithNote(page) {
+  await page.goto('/')
+  await page.locator('#trial').click()
+  await page.getByLabel('Tu nombre').fill('Nora')
+  await page.locator('form button').click()
+  await page.locator('#send').click()
+  await page.getByLabel('Tu mensaje').fill('¡A casa por Navidad!')
+  await page.locator('form button').click()
+  await button(page, 'Bola 1').click()
+  await expect(page.locator('progress')).toBeVisible()
+}
+
+test('trial uses real reveal steps even with portrait lock and fast samples', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.pulses = []
+    navigator.vibrate = n => { window.pulses.push(n); return true }
+    window.DeviceMotionEvent = { requestPermission: async () => 'granted' }
+  })
+  await trialWithNote(page)
+  await page.evaluate(() => {
+    window.sample = (timeStamp, x, y = 0, z = 9.8) => {
+      const evt = new Event('devicemotion')
+      Object.defineProperty(evt, 'timeStamp', { value: timeStamp })
+      Object.assign(evt, { accelerationIncludingGravity: { x, y, z } })
+      window.dispatchEvent(evt)
+    }
+    for (let i=0; i<60; i++) window.sample(i*10, Math.sin(i)*.2)
+  })
+  expect(await page.locator('progress').evaluate(p => p.value)).toBe(0)
+  await page.evaluate(() => {
+    // At 100 Hz adjacent samples differ by less than 4 m/s².
+    for (let i=0; i<350; i++) window.sample(600+i*10, 10*Math.sin(i*.25))
+  })
+  await expect(page.locator('.folded')).toBeVisible()
+  await expect(page.locator('.letter')).toHaveCount(0)
+  const pulses = await page.evaluate(() => window.pulses.filter(n => n > 0))
+  expect(pulses.length).toBeGreaterThan(3)
+  expect(pulses.at(-1)).toBeGreaterThan(pulses[0])
+  await page.evaluate(() => {
+    for (let i=0; i<10; i++) window.sample(4200+i*50,-9.6,0,1)
+  })
+  await expect(page.locator('.letter')).toHaveText('¡A casa por Navidad!')
+  expect(page.viewportSize().height).toBeGreaterThan(page.viewportSize().width)
+})
+
+test('motion denial is visible and does not block the manual trial', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.DeviceMotionEvent = { requestPermission: async () => 'denied' }
+    navigator.vibrate = undefined
+  })
+  await trialWithNote(page)
+  await expect(page.locator('#motion')).toContainText('permiso')
+  await button(page, 'Abrir sin agitar').click()
+  await button(page, 'Desplegar papel').click()
+  await expect(page.locator('.letter')).toHaveText('¡A casa por Navidad!')
+})
+
+test('switch back to ambient lights after a manual override', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AmbientLightSensor = class extends EventTarget {
+      start() { window.light = this; this.read(8) }
+      read(lux) { this.illuminance = lux; this.dispatchEvent(new Event('reading')) }
+      stop() {}
+    }
+  })
+  await page.goto('/')
+  const lights = button(page, 'Luces de Navidad')
+  await expect(lights).toHaveAttribute('aria-pressed', 'true')
+  await page.evaluate(() => window.light.read(32))
+  await expect(lights).toHaveAttribute('aria-pressed', 'true')
+  await lights.click()
+  await page.evaluate(() => window.light.read(5))
+  await expect(lights).toHaveAttribute('aria-pressed', 'false')
+  await button(page, 'Cómo funciona').click()
+  await expect(button(page, 'Usar luz ambiental')).toBeVisible()
+  await button(page, 'Usar luz ambiental').click()
+  await expect(lights).toHaveAttribute('aria-pressed', 'true')
+  await page.evaluate(() => window.light.read(90))
+  await expect(lights).toHaveAttribute('aria-pressed', 'false')
+})
+
+
+test('silent sensors show guidance and the closed ball ignores later motion', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.pulses = []
+    navigator.vibrate = n => window.pulses.push(n)
+    window.DeviceMotionEvent = { requestPermission: async () => 'granted' }
+  })
+  await trialWithNote(page)
+  await expect(page.locator('#motion')).toContainText('No llegan datos')
+  await button(page, 'Cerrar').click()
+  await expect(page.locator('progress')).toHaveCount(0)
+  await page.evaluate(() => {
+    for (let i=0; i<15; i++) {
+      const evt = new Event('devicemotion')
+      Object.defineProperty(evt, 'timeStamp', { value: i*140 })
+      Object.assign(evt, { acceleration: { x: i%2 ? 15 : -15, y: 0, z: 0 } })
+      window.dispatchEvent(evt)
+    }
+  })
+  expect(await page.evaluate(() => window.pulses)).toEqual([])
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
+
+test('landscape gives a direct option and a failed vibration cannot block opening', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.addInitScript(() => {
+    window.DeviceMotionEvent = { requestPermission: async () => 'granted' }
+    navigator.vibrate = () => { throw new Error('Unsupported') }
+  })
+  await trialWithNote(page)
+  await page.evaluate(() => {
+    for (let i=0; i<15; i++) {
+      const evt = new Event('devicemotion')
+      Object.defineProperty(evt, 'timeStamp', { value: i*140 })
+      Object.assign(evt, { accelerationIncludingGravity: { x: null, y: null, z: null },
+        acceleration: { x: i%2 ? 15 : -15, y: 0, z: 0 } })
+      window.dispatchEvent(evt)
+    }
+  })
+  await expect(page.locator('.unwrap p')).toContainText('Ya estás en horizontal')
+  await button(page, 'Desplegar papel').click()
+  await expect(page.locator('.letter')).toHaveText('¡A casa por Navidad!')
+})

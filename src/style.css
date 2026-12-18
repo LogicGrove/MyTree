@@ -70,7 +70,9 @@ nav button { width: 44px; background: #241a4780; font-size: 1.5rem }
 .night #lights { background: #ffe192; color: #17314a; box-shadow: 0 0 25px #ffc44c7a }
 .night #landscape { filter: brightness(.43) saturate(1.3) }
 .night .halo { opacity: 1 }
-.night .halo + circle { fill: white; r: 5px }
+.night .halo + circle { r: 14px }
+.night .halo + circle + circle { r: 5px }
+.night .tree { filter: drop-shadow(0 0 16px #cfbaff4d) }
 .controls { margin-top: 22px }
 .options { min-inline-size: 0; display: flex; align-items: center; padding: 9px 0; border-top: 1px solid #fff3 }
 .options legend { float: left; padding: 0; font-size: 1rem }
@@ -130,11 +132,52 @@ fieldset { margin: 0; padding: 0; border: none }
 .shade input { position: absolute; z-index: 1; height: 100%; opacity: 0; inset: 0; cursor: pointer; margin: 0 }
 .shade:has(:checked) { outline: 2px solid #fff }
 .shade:focus-within { outline: 3px solid #dd8a23 }
-.bauble { width: 98px; margin: 26px auto 16px; transform-origin: 50% -10%; animation: sway 1s ease-in-out infinite alternate }
-@keyframes sway { from { transform: rotate(-12deg) } to { transform: rotate(12deg) } }
-progress { width: 100%; accent-color: #84ffe0 }
-.folded { width: 155px; height: 98px; display: grid; place-items: center; margin: 18px auto; rotate: -7deg; color: #be2639; font-size: 2rem; background: linear-gradient(32deg,#ffefd1 49%,transparent 50%),linear-gradient(-32deg,#fbe5be 49%,#fffdf7 50%); box-shadow: 0 7px 22px #9a6f4444; animation: release .55s ease-out }
-@keyframes release { from { scale: .3; rotate: 20deg; opacity: 0 } }
+.light-help { display: grid; gap: .55rem; background: #100e332e; border: 1px solid #fff3; border-radius: 20px; padding: 1rem }
+#light-info, .step { color: #a4fbe0; font-size: .88rem; font-weight: 800 }
+dialog:has(.unwrap) { background: linear-gradient(150deg,#463871ed,#201943f5); text-align: center }
+dialog:has(.unwrap) h2 { margin: 0 16px }
+dialog:has(.unwrap) #content { gap: 7px }
+.unwrap { display: grid; gap: 15px; justify-items: center }
+.unwrap p { text-wrap: balance; min-height: 2.9em }
+.unwrap button { width: 100%; min-height: 48px }
+.orbit {
+  --energy: 0;
+  display: grid; place-items: center; position: relative; width: 166px; height: 166px;
+  background: radial-gradient(closest-side,var(--dark),transparent);
+}
+.orbit:before, .orbit:after { content: ''; position: absolute; inset: 12px; border-radius: 50%; pointer-events: none }
+.orbit:before {
+  background: var(--light); opacity: calc(.08 + var(--energy)*.6); filter: blur(16px);
+  transition: opacity .16s;
+}
+.orbit:after { border: 1px dashed #fff6; transform: scale(calc(.9 + var(--energy)*.24)); transition: transform .18s }
+.bauble {
+  width: 100px; transform-origin: 50% -10%; transform: rotate(var(--tilt,0deg));
+  transition: transform .12s ease-out; animation: sway .7s ease-out 1;
+}
+@keyframes sway { 0% { transform: rotate(-18deg) } 45% { transform: rotate(12deg) } 75% { transform: rotate(-5deg) } }
+.meter { display: flex; align-items: center; width: 100%; gap: 10px; font-size: .9rem; font-variant-numeric: tabular-nums }
+#percent { min-width: 46px; text-align: right }
+progress { flex: 1; min-width: 0; height: 10px; border-radius: 10px; appearance: none; background: #130f36a1; border: none; accent-color: #84ffe0 }
+progress::-webkit-progress-bar { background: transparent }
+progress::-webkit-progress-value { background: linear-gradient(90deg, #6ce6d0,#fdf5ae); border-radius: 10px; transition: width .1s }
+progress::-moz-progress-bar { background: linear-gradient(90deg,#6ce6d0,#fdf5ae); border-radius: 10px }
+.folded {
+  width: 160px; height: 103px; display: grid; place-items: center; margin: 30px auto;
+  rotate: -7deg; border-radius: 6px; background: linear-gradient(32deg,#ffefd1 49%,transparent 50%),linear-gradient(-32deg,#fbe5be 49%,#fffdf7 50%);
+  box-shadow: 0 14px 35px #0e052c77, 0 0 38px #ffdc8755; animation: release .55s ease-out;
+}
+.folded span { display: grid; place-items: center; color: #fff3c7; background: radial-gradient(at 25% 20%,#f17e7f,#8c193f); border: 3px double #ffb4a1; border-radius: 50%; width: 38px; height: 38px; box-shadow: 0 2px 6px #60243655; font-size: 1.4rem }
+@keyframes release { from { scale: .3; rotate: 20deg; translate: 0 30px; opacity: 0 } }
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog:has(.unwrap) { width: min(94vw,560px); padding: 20px }
+  .unwrap { grid-template-columns: 39% 1fr; gap: 10px; align-items: center }
+  .unwrap .step { grid-column: 2 }
+  .orbit, .folded { grid-column: 1; grid-row: 1 / span 4; margin: 0; max-width: 100% }
+  .unwrap p { min-height: auto }
+  .unwrap button { padding: .5rem; min-height: 44px }
+}
+
 dialog:has(.letter) { width: min(94vw,640px) }
 dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); color: var(--navy); padding: 16px; background: linear-gradient(90deg,#fffcf5,#f7edda 50%,#fffdf8 51%); box-shadow: 0 3px 12px #9a6f4422; animation: unfold .48s ease-out }
 @keyframes unfold { from { transform: perspective(500px) rotateX(-65deg) scaleX(.55); opacity: 0 } }
@@ -189,6 +232,7 @@ dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); col
   .controls, .actions { margin-top: 7px }
 }
 @media (prefers-reduced-motion: reduce) {
+  .bauble, .orbit:after { transform: none }
   *, *::before, *::after { animation: none !important; transition: none !important }
 }
 @media (prefers-reduced-transparency: reduce) {

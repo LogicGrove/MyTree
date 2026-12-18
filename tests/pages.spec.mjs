@@ -25,7 +25,7 @@ async function withBuild(apiOrigin, run) {
   }
 }
 
-test('Pages starts empty and saves a personal instant test without network requests', async ({ page }) => {
+test('Pages starts empty and saves a personal test with a two-step reveal without network requests', async ({ page }) => {
   await withBuild('', async url => {
     const errors = []
     const resources = new Set()
@@ -65,6 +65,12 @@ test('Pages starts empty and saves a personal instant test without network reque
     await expect(page.locator('.tree')).toHaveAttribute('data-design', design)
     await expect(page.locator('button.ornament.ice')).toHaveCount(1)
     await page.getByRole('button', { name: 'Bola 1' }).click()
+    await expect(page.getByRole('heading', { name: 'Agita el móvil' })).toBeVisible()
+    await expect(page.locator('.letter')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Abrir sin agitar' }).click()
+    await expect(page.locator('.folded')).toBeVisible()
+    await expect(page.locator('.letter')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Desplegar papel' }).click()
     await expect(page.locator('.letter')).toHaveText('Mi nota <b>sin etiquetas</b>')
     await page.locator('#remove').click()
     await page.locator('form button').click()

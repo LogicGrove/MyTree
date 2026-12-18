@@ -6,7 +6,8 @@ import { api, sharing, local, type Ornament, type Access, type Tree } from './ap
 import { topperIcon, landscape, pageSize, tree } from './art'
 import { saved, trial } from './trial'
 import { setupGlass } from './glass'
-import { reveal, setupLights } from './reveal'
+import { reveal } from './reveal'
+import { setupLights } from './lights'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const dialog = $('dialog') as HTMLDialogElement
@@ -32,7 +33,7 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : '
 
 $('#landscape').innerHTML = landscape()
 setupGlass()
-setupLights($<HTMLButtonElement>('#lights'))
+const updateLights = setupLights($<HTMLButtonElement>('#lights'))
 $('.close').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 dialog.addEventListener('close', () => {
@@ -41,12 +42,22 @@ dialog.addEventListener('close', () => {
     content.replaceChildren()
   }
 })
-$('#help').onclick = () => modal('Cómo funciona', `
-  <ol>
-    <li>Elige el color del árbol, la punta y las luces. Cada árbol empieza vacío.</li>
-    <li>En una prueba, escribe una nota y toca su bola para leerla. Se guarda en este navegador. Vuelve al inicio para cambiar el diseño.</li>
-    ${sharing ? '<li>Para recibir mensajes, crea un árbol compartido. Guarda tu enlace privado y envía solo la invitación. Cada invitado puede dejar un mensaje.</li><li>El 25 de diciembre abre tu enlace privado. Agita el móvil y gíralo para leer cada nota o usa los botones.</li>' : '<li>Las invitaciones se activarán cuando esté conectado el servidor.</li>'}
-  </ol>${local ? '<p>En desarrollo, los árboles compartidos duran hasta reiniciar el servidor.</p>' : ''}`)
+$('#help').onclick = () => {
+  modal('Cómo funciona', `
+    <ol>
+      <li>Crea una prueba y añade una nota.</li>
+      <li>Toca la bola y acepta el permiso de movimiento. Agita suavemente hasta que salga el papel. Si tu móvil vibra, notarás pulsos cada vez más largos.</li>
+      <li>Gíralo en horizontal para leer. También puedes pulsar <strong>Abrir sin agitar</strong> y <strong>Desplegar papel</strong>.</li>${sharing ? '<li>Para recibir mensajes, crea un árbol compartido. Guarda el enlace privado y envía solo la invitación. Las notas se abren el 25 de diciembre.</li>' : ''}
+    </ol>
+    <div class="light-help">
+      <strong>Luces del árbol</strong>
+      <p>Con poca luz se encienden solas si hay sensor. La bombilla activa el control manual.</p>
+      <p id="light-info"></p>
+      <button id="automatic" class="secondary" hidden>Usar luz ambiental</button>
+    </div>
+    ${local ? '<p>En desarrollo, los árboles compartidos duran hasta reiniciar el servidor.</p>' : ''}`)
+  updateLights()
+}
 
 function modal(title: string, html: string) {
   activeModal.abort()
@@ -96,7 +107,7 @@ function home() {
         <span aria-hidden="true">${group === 1 ? topperIcon(i) : ''}</span>
       </label>`).join('')
     }</div></fieldset>`).join('')
-  intro.innerHTML = `<h1>Diseña tu árbol</h1><p>${sharing ? 'Cada invitado puede dejarte una nota para Navidad.' : 'En la prueba puedes escribir tus notas y abrirlas al instante.'}</p>
+  intro.innerHTML = `<h1>Diseña tu árbol</h1><p>${sharing ? 'Cada invitado puede dejarte una nota para Navidad.' : 'Escribe una nota de prueba, agita el móvil y gíralo para leerla.'}</p>
     <div class="controls">${controls}</div>`
   const paint = () => { scene.innerHTML = tree([], false, design) }
   paint()
@@ -206,9 +217,9 @@ function showTree(access: Access, data: Tree) {
   $('.count').textContent = `${count} ${count === 1 ? 'mensaje' : 'mensajes'}`
   $('h1 em').textContent = data.name
   $('.intro p').textContent = testing
-    ? 'Prueba en este navegador. ' + (count ? 'Toca una bola para leer tu nota.' : 'Añade una nota para colgar la primera bola.')
+    ? 'Prueba en este navegador. ' + (count ? 'Toca una bola, agita el móvil y gíralo para leer.' : 'Añade una nota para colgar la primera bola.')
     : !data.open ? `Se abre el ${date}` : owner
-    ? count ? 'Elige una bola para abrir tu mensaje.' : 'Comparte la invitación para recibir mensajes.'
+    ? count ? 'Toca una bola, agita el móvil y gíralo para leer.' : 'Comparte la invitación para recibir mensajes.'
     : 'Deja un deseo en una bola. Solo lo podrá leer quien creó el árbol.'
 
   const last = Math.max(0, Math.ceil(count / pageSize) - 1)
@@ -222,9 +233,9 @@ function showTree(access: Access, data: Tree) {
         return
       }
       const item = items[i]
-      const read = async (signal?: AbortSignal) => {
+      const read = async (signal: AbortSignal) => {
         const note = testing ? trial.read(item.id) : await api.read(access, item.id)
-        if (signal && (signal.aborted || !dialog.open)) return
+        if (signal.aborted || !dialog.open) return
         modal(`De ${note.author}`, `<p class="letter"></p>
           <button class="secondary" id="return">Volver al árbol</button>
           <button class="danger" id="remove">Eliminar mensaje</button>`)
@@ -240,8 +251,7 @@ function showTree(access: Access, data: Tree) {
             }
           })
       }
-      if (testing) void read().catch(error => modal(errorText(error), ''))
-      else reveal(item, modal, read)
+      reveal(item, modal, read)
     }
   })
   actions.innerHTML = (last ? `<nav><button aria-label="Anterior" ${!page ? 'disabled' : ''}>‹</button>${page+1} / ${last+1}<button aria-label="Siguiente" ${page === last ? 'disabled' : ''}>›</button></nav>` : '') +

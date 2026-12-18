@@ -6,7 +6,7 @@ Cada árbol empieza vacío. Elige uno de cuatro colores, una estrella, una luna 
 
 ## Prueba inmediata
 
-Pulsa **Crear árbol de prueba**, escribe tu nombre y usa **Añadir nota**. Elige el color de la bola y pulsa **Colgar en el árbol**. Toca la bola para leerla al instante. Con **Editar diseño** y **Continuar mi prueba** puedes cambiar el aspecto sin perder las notas.
+Pulsa **Crear árbol de prueba**, escribe tu nombre y usa **Añadir nota**. Elige el color de la bola y pulsa **Colgar en el árbol**. La prueba no tiene espera de Navidad. Toca una bola, agita el móvil para soltar el papel y gíralo en horizontal para leer la nota. Con **Editar diseño** y **Continuar mi prueba** puedes cambiar el aspecto sin perder las notas.
 
 La prueba se guarda en el navegador de este dispositivo. Otras personas que usen el mismo perfil podrán verla. Puedes eliminar notas o borrar la prueba completa. Borrar los datos del sitio también elimina la prueba.
 
@@ -20,7 +20,14 @@ Guarda tu **enlace privado** (`#mi/CÓDIGO/CLAVE`): es la única forma de recupe
 
 El servidor permite leer desde las 00:00 del 25 de diciembre en la zona horaria del creador al crear el árbol. Si lo creas el 25, se abre ese día; desde el 26, los árboles nuevos esperan a la Navidad siguiente. Los ya abiertos siguen disponibles.
 
-Toca una bola, agita el móvil y gíralo en horizontal para desplegar el papel. También puedes pulsar **Abrir sin agitar** y **Desplegar papel**. La bombilla permite controlar las luces manualmente. El movimiento, la vibración y la luz ambiental dependen del dispositivo, del navegador y de sus permisos.
+## Movimiento, vibración y luz
+
+La prueba y las notas compartidas ya desbloqueadas se abren en dos pasos.
+
+1. Toca una bola. Si el navegador pide permiso de movimiento, acéptalo y agita el móvil suavemente. La bola se balancea y el indicador avanza. Si hay vibración, los pulsos se alargan con el progreso y se aceleran con las sacudidas. También puedes pulsar **Abrir sin agitar**.
+2. Cuando salga el papel, gira el móvil en horizontal. Si el giro automático está bloqueado, mantén el teléfono de lado un momento. Si no responde, pulsa **Desplegar papel**.
+
+La bombilla permite cambiar las luces a mano. Si el navegador proporciona luz ambiental, el fondo se oscurece y las luces se encienden por debajo de 25 lux. Vuelven al estado de día al superar 45 lux. En **Cómo funciona** puedes consultar el estado y, si está disponible, pulsar **Usar luz ambiental** para recuperar el modo automático. Las lecturas se procesan en el dispositivo y no se guardan.
 
 ## Interfaz
 
