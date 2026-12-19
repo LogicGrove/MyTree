@@ -14,13 +14,13 @@ El editor y la prueba funcionan en GitHub Pages sin servidor. Los controles de i
 
 ## Árbol compartido
 
-Crea un árbol de Navidad sin cuenta. Comparte **solo la invitación** (`#a/CÓDIGO`) o el código de 12 caracteres. Tus invitados eligen una bola y dejan un mensaje firmado. Nunca ven las notas de los demás.
+Pulsa **Crear mi árbol** y elige tu nombre público. Para entrar en otro dispositivo con **Ya tengo cuenta**, añade un usuario de 3 a 24 letras sin tildes, números o guiones bajos y una contraseña única de 12 a 128 caracteres. Cada usuario tiene un árbol. Si omites ambos campos, conserva el enlace privado. Al cerrar o recargar la página de una cuenta tendrás que volver a entrar.
 
-Puedes compartir la invitación desde el menú nativo del móvil si está disponible. En **Tengo un código** puedes pegar un código o cualquiera de los dos enlaces de MyTree.
+En **Mis enlaces**, comparte **solo la invitación** (`#a/CÓDIGO`) o el código de 12 caracteres. Puedes usar el menú de compartir del móvil. En **Tengo un código** puedes pegar un código o un enlace de esta web. Tus invitados ven el nombre, las bolas y la fecha local de apertura. Pueden colgar mensajes. Pulsa **Actualizar** en tu árbol para verlos.
 
-Guarda tu **enlace privado** (`#mi/CÓDIGO/CLAVE`): es la única forma de recuperar el acceso. Quien lo tenga puede eliminar el árbol y, desde Navidad, leer y borrar mensajes. Si ya tenías la página abierta, pulsa **Actualizar** para ver las nuevas bolas o comprobar el desbloqueo.
+El **enlace privado** (`#mi/CÓDIGO/CLAVE`) permite gestionar todo el árbol, incluso sin contraseña. Guárdalo de forma segura y evita abrirlo en dispositivos compartidos, ya que el historial puede conservarlo. **Salir** cierra la vista actual y no revoca copias del enlace. Si pierdes el enlace y no tienes acceso a la cuenta, no hay recuperación. **Eliminar árbol** elimina también la cuenta asociada y las notas.
 
-El servidor permite leer desde las 00:00 del 25 de diciembre en la zona horaria del creador al crear el árbol. Si lo creas el 25, se abre ese día; desde el 26, los árboles nuevos esperan a la Navidad siguiente. Los ya abiertos siguen disponibles.
+El servidor permite leer desde las 00:00 del 25 de diciembre en la zona horaria del creador al crear el árbol. Si lo creas el 25, se abre ese día. Desde el 26, los árboles nuevos esperan a la Navidad siguiente. Los ya abiertos siguen disponibles.
 
 ## Explorar el árbol en 3D
 
@@ -43,7 +43,7 @@ La bombilla permite cambiar las luces a mano. Si el navegador proporciona luz am
 
 El paisaje tiene estrellas que titilan, nieve a dos velocidades y desplazamiento suave al girar el árbol. La animación emplea capas CSS y no requiere dibujar continuamente el árbol en WebGL. Se desactiva con la preferencia del sistema de movimiento reducido.
 
-El panel utiliza un mapa de desplazamiento SVG calculado al cambiar de tamaño y desenfoque del fondo. La textura mide como máximo 240 píxeles por lado. El diseño mantiene un fondo legible sin filtros y respeta las preferencias de movimiento y transparencia reducidos.
+El panel utiliza un mapa de desplazamiento SVG calculado al cambiar de tamaño y desenfoque del fondo. La textura mide como máximo 192 píxeles por lado y se reutiliza al salir del zoom. El diseño mantiene un fondo legible sin filtros y respeta las preferencias de movimiento y transparencia reducidos.
 
 ## Probar en local
 
@@ -76,9 +76,17 @@ El [index.html de la raíz](index.html) y `assets/` son la web ya compilada. Edi
 
 La web estática se sirve desde GitHub Pages. El [servidor](server/start.mjs) de Prisma Compute recibe las peticiones y llama a una función parametrizada en Prisma Postgres. La base comprueba la clave privada y la fecha de apertura en cada lectura. Los invitados solo reciben el nombre del árbol, su fecha, la zona horaria, el diseño y los identificadores y colores de las bolas.
 
+### Privacidad y límites
+
+Las notas compartidas se cifran en el navegador con JWE (ECDH-ES sobre P-256 y AES-256-GCM). El texto y el nombre escrito en la nota viajan dentro del mismo mensaje cifrado. La firma es un nombre elegido por el invitado y no verifica su identidad. La clave privada de descifrado se genera en el dispositivo. Si creas una cuenta, se guarda una copia cifrada de tus claves. El navegador usa PBKDF2-SHA512 con 220 000 iteraciones y una sal específica del usuario para obtener una prueba de acceso y una clave de cifrado separada. El servidor recibe la prueba y guarda su hash. La contraseña y la clave de descifrado en claro quedan en el navegador.
+
+La invitación es pública para quien reciba el código. Los metadatos de cada árbol, el usuario de la cuenta, las fechas, el tamaño de las notas y el color de las bolas quedan visibles para el operador de la base de datos. El servicio depende de la integridad del código servido por Pages, de la API que distribuye la clave pública y del dispositivo. El cifrado no evita el borrado por alguien con permisos sobre la base de datos. La prueba local conserva sus notas sin cifrar en el navegador.
+
+La API exige el origen configurado en el navegador y valida por separado el formato y los permisos de cada operación. Limita la frecuencia por proceso, incluida la entrada por usuario. PostgreSQL limita cada árbol a 20 envíos en un minuto y 240 bolas en total. El servidor conecta mediante TLS 1.2 o superior y verifica el certificado de PostgreSQL. Mantén la terminación HTTPS del servicio en producción. No registres cuerpos de solicitudes ni parámetros SQL.
+
 ### Configuración inicial
 
-1. Crea un proyecto en Prisma con una base PostgreSQL vacía. Aplica una sola vez [la migración](database/001_mytree.sql) con la conexión directa. El usuario del servidor debe poder ejecutar `public.mytree(text,jsonb)`. El propietario de la función ya tiene ese permiso.
+1. Crea un proyecto en Prisma con una base PostgreSQL vacía. Aplica una sola vez [la migración](database/001_mytree.sql) con la conexión directa. Usa el mismo rol de la base que ejecutará la aplicación. La función `mytree_private.mytree(text,jsonb)` se ejecuta con los permisos del invocador y las tablas tienen seguridad por filas. No concedas acceso al esquema a usuarios web. Esta migración es para instalaciones nuevas.
 2. En Prisma Compute, guarda la cadena de conexión PostgreSQL con TLS como `DATABASE_URL` en **Production**. Para el tráfico de la aplicación usa la conexión agrupada. No guardes credenciales en Git, en GitHub Pages ni en variables `VITE_*`. Las vistas previas deben usar bases independientes.
 3. Enlaza el proyecto a `LogicGrove/MyTree` con Prisma Builds. En cada actualización de `main`, el servicio usa `npm run build` y `npm start`. Prisma proporciona `PORT`. El origen web permitido es `https://logicgrove.github.io`. Para otro dominio configura `SITE_ORIGIN` con el origen exacto sin ruta.
 4. Una vez verificada la API, pon su origen HTTPS público en `apiOrigin` dentro de [deployment.json](deployment.json), sin barra al final. Ejecuta `npm run pages` y sube la configuración junto con el HTML y los recursos actualizados. La web llama a `POST /rest/v1/rpc/mytree`.

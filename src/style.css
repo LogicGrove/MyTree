@@ -11,28 +11,37 @@ body { position: relative; isolation: isolate; min-height: 100svh; display: flex
 button, a, input, textarea { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent }
 button, a { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .65rem; min-height: 44px; background: none; border: 0; text-decoration: none; border-radius: 40px; font-weight: 800; transition: transform .18s, filter .18s }
 button:active, a:active { transform: scale(.96) }
-:focus-visible { outline: 3px solid #fcac43; outline-offset: 3px }
+:focus-visible { outline: 3px solid #ffe29a; outline-offset: 3px }
 button:disabled { opacity: .6; cursor: default }
 button svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 [hidden] { display: none !important }
 .glass, .primary, .secondary, .panel, dialog {
   padding: .8rem 1.5rem;
-  background: linear-gradient(130deg,#ffffff22,transparent 60%,#c7c9ff1a),#27205257;
-  border: 1px solid #dddcff66;
-  border-top-color: #fff9;
-  box-shadow: inset 1px 1px 2px #fff3, inset -1px -2px 3px #e0dcff22, 0 7px 22px #120d3524;
+  background: linear-gradient(158deg,#edf4ff32,transparent 58%,#c9acff1f), #28204d80;
+  border: 1px solid;
+  border-color: #fff9 #dfdbff50 #e6deff70 #eeecff73;
+  box-shadow: inset 0 1px 3px #fff3, inset 0 -2px 4px #dcd5ff20, 0 5px 16px #10072b26;
 }
 .glass, .panel, dialog {
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
 }
-.panel.refract { backdrop-filter: url(#lens) blur(6px) saturate(135%) }
+.panel, dialog {
+  background:
+    radial-gradient(ellipse at 2% 0%, #cedfff33, transparent 53%),
+    radial-gradient(ellipse at 100% 100%, #bf9fff29, transparent 50%),
+    linear-gradient(145deg,#29214ba8,#241e50b0);
+  box-shadow: inset 1px 2px 4px #fff3, inset -1px -2px 5px #ded3ff24,
+    0 1px 3px #15102c30, 0 18px 54px #180f434d;
+}
+.panel.refract { backdrop-filter: blur(8px) saturate(130%) url(#lens) }
 .primary {
-  background: linear-gradient(168deg,#effff9,#8bf6db);
-  color: #112d39; border-color: #d3fff2; font-size: 1.04rem; min-height: 53px;
-  box-shadow: inset 0 2px 4px white, inset 0 -3px 4px #41c7b094, 0 5px 16px #21194c30;
+  background: linear-gradient(174deg,#f3fffb 2%,#b4fae8 46%,#77ebd2);
+  color: #0e3040; border-color: #e3fff7; font-size: 1.04rem; min-height: 53px;
+  box-shadow: inset 0 2px 4px white, inset 0 -3px 4px #27b4a079, 0 3px 8px #110c333b, 0 0 18px #65ffd428;
 }
-.secondary { background-color: #2b254f40 }
+.secondary { background-color: #4036684d }
+.panel .glass { -webkit-backdrop-filter: none; backdrop-filter: none }
 @media (hover: hover) {
   button:enabled:hover, a:hover { filter: brightness(1.1); transform: translateY(-2px) }
 }
@@ -51,13 +60,16 @@ header { display: flex; align-items: center; gap: 12px; width: min(90%,1440px); 
 header .glass { font-size: .92rem; padding: .6rem 1.15rem }
 #help b { display: none }
 main { flex: 1; width: min(91%,1100px); margin: auto; display: grid; grid-template-columns: 1.13fr 1fr; gap: 6%; align-items: center; padding-bottom: 5svh }
-.panel { grid-column: 2; width: min(100%,456px); padding: clamp(24px,3vw,40px); border-radius: 36px; background-color: #211a4d8c; box-shadow: inset 1px 1px 3px #fff5, inset -2px -1px 3px #f6e1ff44, 0 22px 65px #1f164e55 }
+.panel { grid-column: 2; width: min(100%,456px); padding: clamp(24px,3vw,40px); border-radius: 36px }
 h1 { font: 530 clamp(2.1rem,3.55vw,3rem)/1.07 var(--serif); letter-spacing: -.047em; overflow-wrap: anywhere }
 h1 em { color: #b6ffe8; font-weight: 530 }
 h1.error { font-size: 2rem }
 .intro p { margin-top: .8rem; color: #faf6ff; text-wrap: pretty; overflow-wrap: anywhere }
 .count { display: inline-block; font-weight: 800; color: #b6ffe8; margin-bottom: .8rem }
 .actions { display: grid; gap: 11px; margin-top: 24px }
+.actions:has(#login) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.actions #create { grid-column: 1 / -1 }
+.actions:has(#login) .secondary { line-height: 1.2; text-wrap: balance; padding-inline: .35rem; font-size: clamp(.84rem,3.8vw,.94rem) }
 .actions .danger { color: #ffdfed }
 nav { display: flex; gap: 16px; align-items: center; justify-content: center }
 nav button { width: 44px; background: #241a4780; font-size: 1.5rem }
@@ -67,32 +79,37 @@ nav button { width: 44px; background: #241a4780; font-size: 1.5rem }
 .halo { opacity: 0; transition: opacity .5s }
 #landscape { transition: filter .6s }
 #lights { padding: 0; width: 44px }
-.night #lights { background: #ffe192; color: #17314a; box-shadow: 0 0 25px #ffc44c7a }
+.night #lights { background: radial-gradient(circle at 34% 20%,#fff5cd,#ffe192 62%,#ffc564); color: #17314a; box-shadow: inset 0 1px 2px white, 0 0 25px #ffc44c7a }
 .night #landscape { filter: brightness(.43) saturate(1.3) }
 .night .halo { opacity: 1 }
 .night .halo + circle { r: 14px }
 .night .halo + circle + circle { r: 5px }
 .night .tree { filter: drop-shadow(0 0 16px #cfbaff4d) }
 .controls { margin-top: 22px }
-.options { min-inline-size: 0; display: flex; align-items: center; padding: 9px 0; border-top: 1px solid #fff3 }
+.options { min-inline-size: 0; display: flex; align-items: center; padding: 9px 0 }
+.options + .options { border-top: 1px solid #efecff2e }
 .options legend { float: left; padding: 0; font-size: 1rem }
-.options div { margin-left: auto; display: flex; gap: clamp(4px,.9vw,15px) }
+.options div {
+  margin-left: auto; display: flex; gap: clamp(4px,.9vw,15px); border-radius: 40px;
+  background: #100e364d; box-shadow: inset 0 2px 4px #0f062b35, 0 1px 1px #fff2;
+}
 .options label { position: relative; width: 44px; height: 44px; display: grid; place-items: center }
 .options input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1 }
 .options span {
   width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
-  background: radial-gradient(circle at 30% 20%, #fffd, transparent 34%), var(--swatch,#31295477);
-  box-shadow: inset 0 2px 2px #fffa,inset 0 -3px 5px #361f6644, 0 2px 4px #170f4433;
-  transition: scale .2s;
+  background: radial-gradient(ellipse at 32% 20%, #fffe, transparent 35%),
+    radial-gradient(circle at 51% 35%, transparent 36%, #27105e30 70%, #fff8), var(--swatch,#31295477);
+  box-shadow: inset 0 2px 2px #fffa, inset 0 -3px 5px #361f6644, 0 2px 4px #170f4433;
+  transition: scale .2s, box-shadow .2s;
 }
-.options input:checked + span { outline: 2px solid #fff; outline-offset: 3px }
+.options input:checked + span { outline: 2px solid #fff; outline-offset: 3px; box-shadow: inset 0 2px 3px #fffc, 0 0 12px #dbf4ff66 }
 .options input:focus-visible + span { outline: 3px solid #ffdc80; outline-offset: 3px }
 .options input:active + span { scale: .86 }
 .group-0 label:nth-child(1) { --swatch: #40e9bb }
 .group-0 label:nth-child(2) { --swatch: #b48aff }
 .group-0 label:nth-child(3) { --swatch: #73ccff }
 .group-0 label:nth-child(4) { --swatch: #ff93b9 }
-.group-1 label span { background: #261b534d; box-shadow: inset 0 0 1px #fff8 }
+.group-1 label span { background: linear-gradient(#ffffff1f,#ddcaff0d); box-shadow: inset 0 1px 1px #ffffff38 }
 .group-1 svg { width: 22px; fill: #fff4d1 }
 .group-2 label:nth-child(1) { --swatch: #ffd070 }
 .group-2 label:nth-child(2) { --swatch: #d9fbff }
@@ -113,17 +130,34 @@ nav button { width: 44px; background: #241a4780; font-size: 1.5rem }
 .ornament:nth-child(3n+1) span:after { content: '✦'; position: absolute; inset: 0; display: grid; place-items: center; color: #ffefbf; font-size: 1.15rem }
 button.ornament:hover span { scale: 1.12 }
 
-dialog { color: white; background: linear-gradient(140deg, #423968ef, #231945f2); border: 1px solid #ffffff70; padding: 2rem; width: min(420px, 94vw); border-radius: 28px; max-height: 91dvh; box-shadow: 0 30px 80px #06172572; text-align: left }
-dialog::backdrop { background: #100e356b }
-.close { position: absolute; right: 7px; top: 7px; font-size: 1.7rem; width: 44px }
+dialog {
+  color: white; background-color: #17103788; padding: 2rem; width: min(420px, 94vw);
+  border-radius: 28px; max-height: 91dvh; text-align: left; overscroll-behavior: contain;
+}
+dialog::backdrop { background: #0e092b99 }
+body:has(dialog[open]) #landscape :is(.stars, .snowfall) { animation-play-state: paused }
+.close {
+  position: absolute; right: 7px; top: 7px; font-size: 1.5rem; width: 44px;
+  background: radial-gradient(closest-side, #ffffff17 70%,#fff4 76%, transparent 80%);
+}
 h2 { font: 600 1.83rem/1.1 var(--serif); letter-spacing: -.04em; margin: 0 20px .5rem 0; overflow-wrap: anywhere }
 form, #content { display: flex; flex-direction: column; gap: 16px }
-dialog p { color: #e3dcff; font-size: .97rem; overflow-wrap: anywhere }
+.account-fields { display: grid; min-inline-size: 0; gap: .75rem }
+.account-fields label { min-width: 0 }
+dialog:has(.account-fields) :is(form, #content) { gap: .75rem }
+dialog p { color: #f0ebff; font-size: .97rem; overflow-wrap: anywhere }
 dialog p:empty { display: none }
 ol { padding-left: 1.3rem; margin: 0 }
 li { margin-bottom: 1rem; padding-left: .3rem }
 label, legend { display: block; font-weight: 800; font-size: .95rem }
-input, textarea { font-weight: 600; background: #120e3499; border-radius: 12px; border: 1px solid #b7b0e166; width: 100%; padding: 11px 13px; font-size: 1rem; margin-top: 5px; resize: vertical }
+input, textarea {
+  font-weight: 600; background: #130f3399; border-radius: 15px; border: 1px solid #c9c3ee88;
+  box-shadow: inset 0 2px 4px #0c092d52, 0 1px 1px #fff1; caret-color: #95ffe5;
+  width: 100%; padding: 11px 13px; font-size: 1rem; margin-top: 5px; resize: vertical;
+}
+input:focus-visible, textarea:focus-visible { outline: 2px solid #abffe8; outline-offset: 2px }
+input[readonly] { color: #b6ffe8 }
+#private { color: #ffe2a3 }
 hr { border: 0; background: #fff3; height: 1px; margin: 3px 0 }
 .danger, [role=alert] { color: #ffc1d3 }
 [role=alert] { margin-top: 1rem }
@@ -131,10 +165,10 @@ fieldset { margin: 0; padding: 0; border: none }
 .shade { display: inline-grid; margin: 6px 10px 0 0; place-items: center; position: relative; width: 48px; height: 48px; border-radius: 50%; cursor: pointer }
 .shade input { position: absolute; z-index: 1; height: 100%; opacity: 0; inset: 0; cursor: pointer; margin: 0 }
 .shade:has(:checked) { outline: 2px solid #fff }
-.shade:focus-within { outline: 3px solid #dd8a23 }
+.shade:focus-within { outline: 3px solid #ffdc80; outline-offset: 1px }
 .light-help { display: grid; gap: .55rem; background: #100e332e; border: 1px solid #fff3; border-radius: 20px; padding: 1rem }
 #light-info, .step { color: #a4fbe0; font-size: .88rem; font-weight: 800 }
-dialog:has(.unwrap) { background: linear-gradient(150deg,#463871ed,#201943f5); text-align: center }
+dialog:has(.unwrap) { text-align: center }
 dialog:has(.unwrap) h2 { margin: 0 16px }
 dialog:has(.unwrap) #content { gap: 7px }
 .unwrap { display: grid; gap: 15px; justify-items: center }
@@ -222,21 +256,39 @@ dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); col
   header { gap: 4px; width: 96% }
   header .glass { padding: 0 6px }
   .brand { font-size: 1.2rem }
+  .brand svg { width: 21px }
+  dialog { padding: 1.25rem }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   header { padding: 6px 0 }
+  .actions:has(#login) .secondary { font-size: .87rem }
   main { display: grid; grid-template-columns: 39% 59%; width: 96%; gap: 2% }
-  .panel { padding: 18px }
-  .tree { width: 90% }
+  .panel { padding: 12px 18px; width: 100%; max-width: 456px; border-radius: 24px }
   h1 { font-size: 1.75rem }
-  .controls, .actions { margin-top: 7px }
+  .intro p { font-size: .9rem; margin-top: .25rem }
+  .controls, .actions { margin-top: 6px }
+  .options { padding: 1px 0 }
+  .options div { gap: clamp(1px,1vw,8px) }
+  .actions { gap: 5px }
+  .actions > * { min-height: 44px; padding: .5rem 1rem }
+}
+@media (max-width: 365px), (max-height: 520px) {
+  dialog:has(.account-fields) { max-height: calc(100dvh - max(14px, env(safe-area-inset-top) + env(safe-area-inset-bottom))) }
+  dialog:has(.account-fields) p { font-size: .92rem; line-height: 1.3 }
+  dialog:has(.account-fields) input { margin-top: 3px }
+}
+@media (min-width: 600px) and (max-height: 520px) {
+  dialog:has(.account-fields) { width: min(94vw,640px); padding: .75rem 1.4rem }
+  dialog:has(.account-fields) h2 { font-size: 1.55rem; margin-bottom: 0 }
+  dialog:has(.account-fields) :is(form, #content), .account-fields { gap: .4rem }
+  dialog:has(.account-fields) input { padding-block: 9px }
+  dialog:has(.account-fields) .primary { min-height: 44px; padding-block: .5rem }
+  .account-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .account-fields > :not(label) { grid-column: 1 / -1 }
 }
 @media (prefers-reduced-motion: reduce) {
   .bauble, .orbit:after { transform: none }
   *, *::before, *::after { animation: none !important; transition: none !important }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .glass, .panel, dialog { background: #302658; -webkit-backdrop-filter: none; backdrop-filter: none }
 }
 
 /* The native buttons track the projected baubles for touch and keyboard use. */
@@ -248,12 +300,12 @@ dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); col
 .spatial .ornament span { display: none }
 .spatial .ornament { min-height: 44px }
 .spatial button.ornament:hover { box-shadow: inset 0 0 7px #fff8, 0 0 14px #ffe4ab80 }
-.view-tools { z-index: 1; display: flex; padding: 2px 6px; border-radius: 40px; align-items: center; background-color: #211a4d94 }
-.view-tools button { width: 44px; height: 42px; padding: 0; font-size: .88rem; gap: 5px }
+.view-tools { z-index: 1; display: flex; padding: 2px 6px; border-radius: 40px; align-items: center; background-color: #221843b3 }
+.view-tools button { width: 44px; height: 44px; padding: 0; font-size: .88rem; gap: 5px }
 .view-tools button:nth-child(2) { width: 70px }
-.view-tools button:last-child { margin-left: 4px }
+.view-tools button:last-child { margin-left: 4px; background: radial-gradient(closest-side, #ffffff1a 72%, #ffffff44 77%, transparent 81%) }
 .view-tools button svg { width: 18px }
-.view-tools button:disabled { opacity: .43 }
+.view-tools button:disabled { opacity: .56 }
 .view-tools button:enabled:hover { background-color: #ffffff19 }
 .orbit canvas { position: relative; z-index: 1; width: 166px; height: 166px; cursor: grab; touch-action: none; transform-origin: 50% 93%; transform: rotate(var(--tilt,0deg)); transition: transform .12s ease-out; animation: sway .7s ease-out 1 }
 /* WebGL reads the portrait from its lower left corner. */
@@ -276,9 +328,22 @@ body.explore .scene .tree.spatial { width: 100%; height: 100%; min-width: 0; min
   .editing:not(.explore):has(#create) .scene .tree.spatial { width: min(85vw,calc((100svh - 552px)*.83)) }
   .view-tools { padding-block: 0 }
 }
+@media (max-height: 800px) and (orientation: portrait) {
+  .editing:not(.explore):has(#create) .tree { min-width: min(74vw, max(160px,24svh)) }
+  .editing:not(.explore) main { padding-bottom: max(10px,env(safe-area-inset-bottom)) }
+  .editing .panel { padding-block: 14px }
+  .editing :is(.controls,.actions) { margin-top: 8px }
+  .editing .options { padding-block: 1px }
+}
 @media (max-height: 520px) and (orientation: landscape) {
-  body:not(.explore) .scene { grid-template-columns: minmax(0,1fr) }
-  body:not(.explore) .scene .tree.spatial { min-width: 0; max-width: min(100%,calc((100svh - 120px)*.83)) }
+  body:not(.explore) .scene {
+    grid-template-columns: minmax(0,1fr); align-self: start; position: sticky; top: 8px; gap: 0;
+  }
+  /* In two columns only the header and toolbar reserve vertical space. */
+  body:not(.explore) .scene .tree {
+    --fit: min(100%,max(140px,calc((100svh - 120px)*.83)));
+    min-width: var(--fit); max-width: var(--fit);
+  }
   .view-tools { max-width: 100%; padding-inline: 1px }
   .view-tools button { min-width: 0; gap: 2px }
   .view-tools button:nth-child(2) { width: 58px }
@@ -320,4 +385,18 @@ body.explore .scene .tree.spatial { width: 100%; height: 100%; min-width: 0; min
 @media (prefers-reduced-motion: reduce) {
   .hills { transform: scale(1.025) }
   .snowfall { display: none }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .glass, .panel, .panel.refract, dialog, .secondary {
+    background: #302658;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .options span, .shade span { forced-color-adjust: none }
+  .options input:checked + span, .shade:has(:checked) { outline-color: CanvasText }
+  .options input:focus-visible + span, .shade:focus-within { outline-color: Highlight }
+  .group-1 svg { fill: CanvasText }
 }

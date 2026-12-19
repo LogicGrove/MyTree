@@ -1,3 +1,4 @@
+import { makeKeys, sealNote } from '../src/vault.ts'
 import { test, expect } from '@playwright/test'
 import { createServer } from 'vite'
 import { database } from '../dev/database.mjs'
@@ -90,10 +91,12 @@ test('two sessions: invite by link or code, send a sealed note and delete the tr
 })
 
 async function openTree() {
-  const { code, key } = await store.rpc('create', { name: 'Leo', zone: 'UTC' })
-  await store.rpc('send', { code, color: 'ice', author: 'Lola', message: '¡Feliz <Navidad>!' })
+  const { key, d, publicKey } = await makeKeys()
+  const { code } = await store.rpc('create', { name: 'Leo', zone: 'UTC', key, publicKey })
+  const envelope = await sealNote(publicKey, code, 'ice', { author: 'Lola', message: '¡Feliz <Navidad>!' })
+  await store.rpc('send', { code, color: 'ice', envelope })
   await store.db.query('update mytree_private.trees set opens_at=now() where code=$1', [code])
-  return { code, key }
+  return { code, key, d }
 }
 
 test('guest taps cannot start the reveal after Christmas', async ({ page }) => {
@@ -105,7 +108,8 @@ test('guest taps cannot start the reveal after Christmas', async ({ page }) => {
 })
 
 test('guests can visit even when their browser lacks the creator’s time zone', async ({ page }) => {
-  const { code } = await store.rpc('create', { name: 'Leo', zone: 'UTC' })
+  const { key, publicKey } = await makeKeys()
+  const { code } = await store.rpc('create', { name: 'Leo', zone: 'UTC', key, publicKey })
   await store.db.query(`update mytree_private.trees
     set zone='Region/New_City', opens_at='2099-12-24T11:00:00Z' where code=$1`, [code])
   await page.goto(`/#a/${code}`)
@@ -156,8 +160,8 @@ test('late send cannot replace a different dialog on the same tree', async ({ pa
 })
 
 async function christmas(page) {
-  const { code, key } = await openTree()
-  await page.goto(`/#mi/${code}/${key}`)
+  const { code, key, d } = await openTree()
+  await page.goto(`/#mi/${code}/${key}.${d}`)
   await button(page, 'Bola 1').click()
   await expect(page.getByRole('dialog')).toContainText('Agita')
   return code
@@ -397,4 +401,58 @@ test.describe('automatic lighting without reliable sensor readings', () => {
     await expect(page.locator('#light-info')).toContainText('19:00')
     await expect(lights).toHaveAttribute('aria-pressed', 'true')
   })
+})
+
+test('account recovers the private key in a fresh session without sending note text or password', async ({page,browser}) => {
+  test.setTimeout(55000)
+  const calls = []
+  const watch = p => p.on('request', req => {
+    if (req.url().endsWith('/rpc/mytree') && req.method() === 'POST') calls.push(req.postDataJSON())
+  })
+  const password = crypto.randomUUID()
+  const name = 'abeto_' + password.slice(0,8)
+  const fillAccount = async p => {
+    await p.getByLabel('Usuario', { exact:true }).fill(name)
+    await p.getByLabel('Contraseña', { exact:true }).fill(password)
+  }
+  watch(page)
+  await page.goto('/')
+  await button(page, 'Crear mi árbol').click()
+  await page.getByLabel('Tu nombre').fill('Nieve')
+  await fillAccount(page)
+  await button(page, 'Crear árbol').click()
+  const invite = await page.locator('#invite').inputValue()
+  const privateLink = await page.locator('#private').inputValue()
+  const code = invite.split('/').pop()
+  const d = privateLink.split('.').pop()
+  expect(page.url()).toMatch(/#cuenta$/)
+  await page.locator('#logout').click()
+  await expect(page.locator('#login')).toBeVisible()
+  const guest = await browser.newPage()
+  watch(guest)
+  await guest.goto(invite)
+  await guest.locator('#send').click()
+  await guest.getByLabel('Tu nombre').fill('Inés')
+  await guest.getByLabel('Tu mensaje').fill('Recuerdo de invierno <b>🤍</b>')
+  await button(guest, 'Colgar en el árbol').click()
+  await expect(guest.getByText('¡Mensaje colgado!')).toBeVisible()
+  await guest.close()
+  await store.db.query('update mytree_private.trees set opens_at=now() where code=$1', [code])
+  const owner = await browser.newPage()
+  watch(owner)
+  await owner.goto(new URL('/', invite).href)
+  await owner.locator('#login').click()
+  await fillAccount(owner)
+  await button(owner, 'Entrar').click()
+  await button(owner, 'Bola 1').click()
+  await button(owner, 'Abrir sin agitar').click()
+  await button(owner, 'Desplegar papel').click()
+  await expect(owner.locator('.letter')).toHaveText('Recuerdo de invierno <b>🤍</b>')
+  expect(await owner.locator('.letter b').count()).toBe(0)
+  expect(calls.map(x=>x.operation)).toEqual(expect.arrayContaining(['create','login','send','read']))
+  for (const secret of [d, password, 'Inés', 'Recuerdo de invierno']) {
+    expect(JSON.stringify(calls).includes(secret)).toBe(false)
+    expect(await owner.evaluate(s => JSON.stringify(localStorage).includes(s), secret)).toBe(false)
+  }
+  await owner.close()
 })

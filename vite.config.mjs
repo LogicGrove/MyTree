@@ -5,7 +5,7 @@ import { attach } from './dev/middleware.mjs'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd())
   const origin = env.VITE_API_URL ?? (mode === 'production' ? deployment.apiOrigin : '')
-  if (origin && !/^https:\/\/[a-zA-Z0-9.-]+$/.test(origin) && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) {
+  if (origin && !/^https:\/\/[a-zA-Z0-9.-]+$/.test(origin) && (mode === 'production' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))) {
     throw new Error('VITE_API_URL debe ser el origen HTTPS de la API, sin ruta ni credenciales.')
   }
   return {
@@ -28,6 +28,17 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [{
+      name: 'pages-csp',
+      apply: 'build',
+      transformIndexHtml() {
+        const content = [
+          "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data:", "font-src 'self'", `connect-src 'self' ${origin}`,
+          "base-uri 'none'", "object-src 'none'", "form-action 'none'",
+        ].join('; ')
+        return [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content } }]
+      },
+    }, {
       name: 'local-postgres',
       apply: 'serve',
       async configureServer(server) {

@@ -85,14 +85,17 @@ test('Pages starts empty and saves a personal test with a two-step reveal withou
 test('Pages calls the configured HTTPS API and keeps both links under /MyTree/', async ({ page }) => {
   await withBuild('https://mytree.example.org', async home => {
     const calls = []
-    const access = { code: 'ABCDEF123456', key: '00000000-0000-4000-8000-000000000001' }
+    const access = { code: 'ABCDEF123456' }
+    let input
     await page.route('https://mytree.example.org/rest/v1/rpc/mytree', async route => {
       const request = route.request()
-      const { operation } = request.postDataJSON()
+      const { operation, payload } = request.postDataJSON()
+      if (operation === 'create') input = payload
+      expect(payload).not.toHaveProperty('d')
       calls.push(operation)
       expect(request.headers()).not.toHaveProperty('apikey')
       await route.fulfill({ json: operation === 'create' ? access : {
-        name: 'Luz', items: [], opensAt: '2026-12-25T00:00:00Z', zone: 'UTC', open: false,
+        name: 'Luz', publicKey: input.publicKey, design: 0, items: [], opensAt: '2026-12-25T00:00:00Z', zone: 'UTC', open: false,
       } })
     })
     await page.goto(home)
@@ -100,7 +103,7 @@ test('Pages calls the configured HTTPS API and keeps both links under /MyTree/',
     await page.getByLabel('Tu nombre').fill('Luz')
     await page.getByRole('button', { name: 'Crear árbol', exact: true }).click()
     await expect(page.locator('#invite')).toHaveValue(home + '#a/' + access.code)
-    await expect(page.locator('#private')).toHaveValue(home + '#mi/' + access.code + '/' + access.key)
+    expect((await page.locator('#private').inputValue()).startsWith(home + '#mi/' + access.code + '/' + input.key + '.')).toBe(true)
     await expect(page.locator('h1')).toContainText('Luz')
     expect(calls).toEqual(['create', 'view'])
   })

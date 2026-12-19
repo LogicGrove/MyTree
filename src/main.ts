@@ -5,6 +5,7 @@ import './style.css'
 import { api, sharing, local, type Ornament, type Access, type Tree } from './api'
 import { topperIcon, landscape, pageSize } from './art'
 import { showTreeModel, previewBauble, leaveViewer } from './viewer'
+import { validSecrets } from './vault'
 import { saved, trial } from './trial'
 import { setupGlass } from './glass'
 import { reveal } from './reveal'
@@ -100,6 +101,29 @@ function form(title: string, html: string, submit: string, run: (data: FormData)
 }
 
 let design = 0
+let session: Access | undefined
+const privatePath = ({code,key,d}: Access) => `mi/${code}/${key}.${d}`
+function parseLink(path: string): Access | undefined {
+  const match = /^(?:a\/([A-Fa-f0-9]{12})|mi\/([A-Fa-f0-9]{12})\/([a-f0-9-]{36})\.([\w-]{43}))$/.exec(path)
+  if (match?.[1]) return { code: match[1].toUpperCase() }
+  if (match && validSecrets(match[3], match[4])) return { code: match[2].toUpperCase(), key:match[3], d:match[4] }
+}
+
+function accountFields(create: boolean) {
+  const required = create ? '' : 'required'
+  return `<div class="account-fields">
+    <label>Usuario<input name="username" ${required} minlength="3" maxlength="24" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Ej. nora_24"></label>
+    <label>Contraseña<input name="password" ${required} minlength="12" maxlength="128" type="password" autocomplete="${create ? 'new' : 'current'}-password" placeholder="Mínimo 12 caracteres"></label>
+  </div>`
+}
+
+function enter(access: Access, account: boolean) {
+  session = account ? access : undefined
+  history.pushState(null, '', link(account ? 'cuenta' : privatePath(access)))
+  page = 0
+  dialog.close()
+  void render()
+}
 
 function home() {
   const draft = saved()
@@ -128,7 +152,8 @@ function home() {
     paint()
   }
   actions.innerHTML = `${sharing ? `<button class="primary" id="create">Crear mi árbol ${icon('arrow')}</button>` : ''}
-    <button class="${sharing ? 'secondary' : 'primary'}" id="trial">${draft ? 'Continuar mi prueba' : 'Crear árbol de prueba'} ${icon('arrow')}</button>`
+    <button class="${sharing ? 'secondary' : 'primary'}" id="trial">${sharing ? (draft ? 'Continuar prueba' : 'Probar sin cuenta') : (draft ? 'Continuar mi prueba' : 'Crear árbol de prueba') + ' ' + icon('arrow')}</button>
+    ${sharing ? '<button id="login" class="secondary">Ya tengo cuenta</button>' : ''}`
   $('#trial').onclick = () => {
     if (draft) {
       try { trial.redesign(design) }
@@ -143,14 +168,20 @@ function home() {
       })
   }
   if (!sharing) return
+  $('#login').onclick = () => form('Entra en tu cuenta', accountFields(false) +
+    '<p>Si guardaste tu enlace privado, también puedes pegarlo en «Tengo un código».</p>', 'Entrar', async data => {
+      const access = await api.login(String(data.get('username')), String(data.get('password')))
+      return () => enter(access, true)
+    })
   $('#create').onclick = () => form('Crea tu árbol', `${nameField}
-    <p>Los mensajes se abrirán el 25 de diciembre a las 00:00 (${Intl.DateTimeFormat().resolvedOptions().timeZone}).</p>`,
+    <p>Para entrar desde otros dispositivos, elige un usuario y una contraseña. Si dejas ambos en blanco, necesitarás el enlace privado.</p>
+    ${accountFields(true)}
+    <p>Tu nombre será visible para tus invitados. Abrirás las notas a partir del 25 de diciembre a las 00:00 de tu zona horaria.</p>`,
   'Crear árbol', async data => {
-    const access = await api.create(String(data.get('person')), design)
+    const username = String(data.get('username'))
+    const access = await api.create(String(data.get('person')), design, username, String(data.get('password')))
     return () => {
-      history.pushState(null, '', link(`mi/${access.code}/${access.key}`))
-      page = 0
-      void render()
+      enter(access, !!username)
       links(access)
     }
   })
@@ -172,24 +203,29 @@ $('#join').onclick = () => form('Visita un árbol',
       }
       fragment = pasted.hash.slice(1)
     }
-    const match = /^(a|mi)\/([A-Fa-f0-9]{12})(?:\/([a-f0-9-]{36}))?$/.exec(fragment)
-    if (!match || (match[1] === 'mi') !== Boolean(match[3])) throw new Error('Comprueba el código o enlace.')
-    return () => { location.hash = `${match[1]}/${match[2].toUpperCase()}${match[3] ? '/' + match[3] : ''}` }
+    const access = parseLink(fragment)
+    if (!access) throw new Error('Comprueba el código o enlace.')
+    return () => { location.hash = access.key ? privatePath(access) : `a/${access.code}` }
   })
 
 
 function links(access: Access) {
   modal('Mis enlaces', `
-    <p>Comparte este código: <strong>${access.code}</strong></p>
+    <p>Código de invitación <strong>${access.code}</strong></p>
     <label>Enlace para invitados<input id="invite" readonly></label>
     <button id="copy-invite" class="primary">Copiar invitación</button>
     <button id="share-invite" class="secondary" hidden>Compartir invitación</button>
     <hr>
     <label>Enlace privado<input id="private" readonly></label>
-    <p>Guárdalo solo para ti. Es la única llave para leer mensajes y eliminar tu árbol.</p>
+    <p>Guárdalo en un lugar seguro. Quien lo tenga puede leer tus notas desde Navidad y borrar el árbol. Si pierdes todos tus accesos, no podremos recuperarlos.</p>
     <button id="copy-private" class="secondary">Copiar enlace privado</button>
+    <button id="logout" class="secondary">Salir</button>
     <button id="delete" class="danger">Eliminar árbol</button>`)
-  for (const [id, fragment] of [['invite', `a/${access.code}`], ['private', `mi/${access.code}/${access.key}`]]) {
+  $('#logout').onclick = () => {
+    session = undefined
+    location.replace(link(''))
+  }
+  for (const [id, fragment] of [['invite', `a/${access.code}`], ['private', privatePath(access)]]) {
     const input = $<HTMLInputElement>(`#${id}`)
     input.value = link(fragment)
     input.onclick = () => input.select()
@@ -220,7 +256,7 @@ function links(access: Access) {
     })
 }
 
-function write(code: string, author?: string) {
+function write(code: string, author?: string, publicKey?: string) {
   const testing = code === 'prueba'
   const shades = { ruby: 'Rojo', gold: 'Dorado', ice: 'Azul', rose: 'Rosa' }
   form(testing ? 'Añade una nota' : 'Deja un mensaje', `${nameField}
@@ -231,12 +267,12 @@ function write(code: string, author?: string) {
     const note = { author: String(data.get('person')), message: String(data.get('message')) }
     const color = data.get('color') as Ornament['color']
     if (testing) trial.send(note, color)
-    else await api.send(code, note, color)
+    else await api.send(code, note, color, publicKey!)
     return () => {
       page = Infinity
       void render()
       if (testing) return dialog.close()
-      modal('¡Mensaje colgado!', '<p>Solo quien tenga el enlace privado podrá leerlo a partir de Navidad.</p><button class="primary" id="done">Ver árbol</button>')
+      modal('¡Mensaje colgado!', '<p>La nota está cifrada. Quien creó este árbol podrá abrirla a partir de Navidad.</p><button class="primary" id="done">Ver árbol</button>')
       $('#done').onclick = () => dialog.close()
     }
   })
@@ -267,17 +303,18 @@ function showTree(access: Access, data: Tree) {
   scene.querySelectorAll<HTMLButtonElement>('button.ornament').forEach((ball, i) => {
     ball.onclick = () => {
       if (!data.open) {
-        modal('Una sorpresa de Navidad', `<p>Se abre el ${date}.</p>`)
+        modal('Una sorpresa de Navidad', '<p id="locked"></p>')
+        $('#locked').textContent = `Se abre el ${date}.`
         return
       }
       const item = items[i]
       const read = async (signal: AbortSignal) => {
-        const note = testing ? trial.read(item.id) : await api.read(access, item.id)
+        const note = testing ? trial.read(item.id) : await api.read(access, item, data.publicKey!)
         if (signal.aborted || !dialog.open) return
-        modal(`De ${note.author}`, `<p class="letter"></p>
+        modal(note ? `De ${note.author}` : 'No se pudo descifrar', `<p class="letter"></p>
           <button class="secondary" id="return">Volver al árbol</button>
           <button class="danger" id="remove">Eliminar mensaje</button>`)
-        $('.letter').textContent = note.message
+        $('.letter').textContent = note?.message ?? 'Comprueba tu acceso antes de eliminar esta bola. La nota puede estar dañada.'
         $('#return').onclick = () => dialog.close()
         $('#remove').onclick = () => form('¿Eliminar mensaje?', '<p>Se quitará esta bola del árbol. No podrás recuperar su mensaje.</p>', 'Sí, eliminar',
           async () => {
@@ -313,23 +350,30 @@ function showTree(access: Access, data: Tree) {
   } else if (owner) {
     $('#links').onclick = () => links(access)
     $('#update').onclick = () => void render()
-  } else $('#send').onclick = () => write(access.code)
+  } else $('#send').onclick = () => write(access.code, undefined, data.publicKey)
 }
 
 async function render() {
   const current = ++revision
   const path = location.hash.slice(1)
   document.body.classList.toggle('editing', !path)
+  if (path !== 'cuenta') session = undefined
   if (!path) return home()
-  const match = /^(?:a\/([0-9A-F]{12})|mi\/([0-9A-F]{12})\/([a-f0-9-]{36}))$/.exec(path)
+  if (path === 'cuenta' && !session) {
+    history.replaceState(null, '', link(''))
+    document.body.classList.add('editing')
+    home()
+    $('#login')?.click()
+    return
+  }
+  const access = path === 'cuenta' ? session : parseLink(path)
   actions.replaceChildren()
   intro.innerHTML = '<p role="status">Buscando tu árbol…</p>'
   try {
     if (path === 'prueba') return showTree({ code: 'prueba' }, trial.view())
     showTreeModel(scene, [], false)
-    if (!match) throw new Error('Enlace no válido')
+    if (!access) throw new Error('Enlace no válido')
     if (!sharing) throw new Error('Las invitaciones aún no están disponibles.')
-    const access = match[1] ? { code: match[1] } : { code: match[2], key: match[3] }
     const data = await api.view(access)
     if (current === revision) showTree(access, data)
   } catch (error) {
@@ -339,6 +383,13 @@ async function render() {
     $('h1').textContent = errorText(error)
     actions.innerHTML = '<button class="primary">Reintentar</button><a class="glass" href="#">Inicio</a>'
     $('.actions button').onclick = () => void render()
+  }
+}
+
+$('.brand').onclick = event => {
+  if (location.hash.startsWith('#mi/') || location.hash === '#cuenta') {
+    event.preventDefault()
+    location.replace(link(''))
   }
 }
 
