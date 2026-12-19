@@ -25,7 +25,7 @@ export function landscape() {
       const height = y + Math.sin(x/220)*40 - Math.pow((x-800)/800,4)*92
       return `<use href="#fir" transform="translate(${x} ${height}) scale(${scale*(.18+rand()*.8)})"/>`
     }).join('')}</g>`
-  return `<div class="snow">${sky.join('')}</div>
+  return `<div class="stars">${sky.join('')}</div>
     <svg class="hills" viewBox="0 0 1600 550" preserveAspectRatio="none">
       <defs>
         <path id="fir" d="M0-172l-10 42 6-3-15 33 9-5-19 38 13-5-22 38 15-6-27 40 42-10v1100h16V-10L50 0 23-40l15 6-22-38 13 5-19-38 9 5-15-33 6 3z"/>
@@ -41,7 +41,8 @@ export function landscape() {
       <g fill="#211e47">
         ${[[-10,535,3],[87,510,1.6],[146,533,1.08],[1490,485,1.4],[1575,521,2.52],[1610,530,3.8]].map(([x,y,s])=>`<use href="#fir" transform="translate(${x} ${y}) scale(${s})"/>`).join('')}
       </g>
-    </svg>`
+    </svg>
+    <div class="snowfall far"></div><div class="snowfall near"></div>`
 }
 
 const palettes = [

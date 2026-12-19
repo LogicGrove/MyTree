@@ -22,7 +22,7 @@ El servidor permite leer desde las 00:00 del 25 de diciembre en la zona horaria 
 
 ## Explorar el árbol en 3D
 
-Arrastra con un dedo o el ratón para rodear el abeto. El movimiento vertical permite verlo desde el frente hasta la copa, sin pasar por debajo del pie. Separa dos dedos para acercarte y muévelos juntos para cambiar la altura del encuadre. También puedes usar la rueda del ratón, las flechas del teclado y los botones **+** y **−**.
+Arrastra con un dedo o el ratón para rodear el abeto. El movimiento vertical permite verlo desde el frente hasta la copa, sin pasar por debajo del pie. Separa dos dedos para acercarte y muévelos juntos para cambiar la altura del encuadre. También puedes usar la rueda del ratón, las flechas del teclado y los botones **+** y **−**. Al acercarte se abre automáticamente la vista inmersiva, que ocupa todo el espacio visible del navegador. Aleja hasta el mínimo o pulsa **×** para volver al editor.
 
 El botón de la bola enfoca el siguiente mensaje, incluso si está detrás del árbol. El de las esquinas amplía la vista. Pulsa **360°** o la tecla **Inicio** para restablecer la cámara. Hay doce puntos de enganche por página. Cuando abras una bola, desliza el dedo por ella para inspeccionar el relieve antes de agitar.
 
@@ -38,6 +38,8 @@ La prueba y las notas compartidas ya desbloqueadas se abren en dos pasos.
 La bombilla permite cambiar las luces a mano. Si el navegador proporciona luz ambiental, el fondo se oscurece y las luces se encienden por debajo de 25 lux. Vuelven al estado de día al superar 45 lux. Si el navegador no entrega lecturas válidas, la escena usa el horario local de noche de 19:00 a 08:00. En **Cómo funciona** puedes consultar los lux o el horario activo y volver al modo automático después de pulsar la bombilla. Este horario solo afecta a la iluminación. Las lecturas se procesan en el dispositivo y no se guardan.
 
 ## Interfaz
+
+El paisaje tiene estrellas que titilan, nieve a dos velocidades y desplazamiento suave al girar el árbol. La animación emplea capas CSS y no requiere dibujar continuamente el árbol en WebGL. Se desactiva con la preferencia del sistema de movimiento reducido.
 
 El panel utiliza un mapa de desplazamiento SVG calculado al cambiar de tamaño y desenfoque del fondo. La textura mide como máximo 240 píxeles por lado. El diseño mantiene un fondo legible sin filtros y respeta las preferencias de movimiento y transparencia reducidos.
 

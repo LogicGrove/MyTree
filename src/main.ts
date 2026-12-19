@@ -46,7 +46,7 @@ dialog.addEventListener('close', () => {
 $('#help').onclick = () => {
   modal('Cómo funciona', `
     <ol>
-      ${scene.querySelector('.spatial') ? '<li>Arrastra para girar el árbol y separa dos dedos para acercarte. El botón con una bola te lleva a la siguiente. Pulsa 360° para centrar el árbol.</li>' : '<li>Estás en la vista ilustrada. Para girar el árbol necesitas un navegador con WebGL 2.</li>'}
+      ${scene.querySelector('.spatial') ? '<li>Arrastra para girar el árbol. Separa dos dedos para explorar a pantalla completa. El botón con una bola te lleva a la siguiente. Pulsa 360° para centrar el árbol o × para volver.</li>' : '<li>Estás en la vista ilustrada. Para girar el árbol necesitas un navegador con WebGL 2.</li>'}
       <li>Añade una nota y toca su bola. Acepta el permiso de movimiento si te lo pide. Agita suavemente hasta que salga el papel. Si tu móvil vibra, notarás pulsos cada vez más largos.</li>
       <li>Gíralo en horizontal para leer. También puedes pulsar <strong>Abrir sin agitar</strong> y <strong>Desplegar papel</strong>.</li>${sharing ? '<li>Para recibir mensajes, crea un árbol compartido. Guarda el enlace privado y envía solo la invitación. Las notas se abren el 25 de diciembre.</li>' : ''}
     </ol>
@@ -113,7 +113,7 @@ function home() {
   const paint = () => {
     showTreeModel(scene, [], false, design)
     $('.intro p').textContent = sharing ? 'Cada invitado puede dejarte una nota para Navidad.'
-      : scene.querySelector('.spatial') ? 'Arrastra para girar el árbol y separa dos dedos para verlo de cerca.'
+      : scene.querySelector('.spatial') ? 'Arrastra para girar y separa dos dedos para explorar a pantalla completa.'
       : 'Escribe una nota de prueba, agita el móvil y gíralo para leerla.'
   }
   paint()

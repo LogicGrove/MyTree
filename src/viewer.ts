@@ -31,6 +31,9 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   let root: HTMLElement
   let markers: HTMLElement[] = []
   let angle = 0, elevation = .115, zoom = 1, focus = 3.26
+  let expanded: 'none' | 'auto' | 'manual' = 'none'
+  const landscape = document.querySelector<HTMLElement>('#landscape')!
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let design = 0, index = 0, frame = 0
   let width = 0, height = 0
   const eye = new T.Vector3()
@@ -54,9 +57,14 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     camera.lookAt(0,target,0)
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
+    if (!reducedMotion.matches) {
+      // A slight, bounded shift gives the distant landscape depth as we orbit.
+      landscape.style.setProperty('--landscape-drift',`${Math.sin(angle)*9}px`)
+    }
     canvas.dataset.elevation = String(Math.round(elevation*180/pi))
     canvas.dataset.azimuth = String(Math.round(angle*180/pi))
     canvas.dataset.zoom = zoom.toFixed(2)
+    if (zoom<=1 && document.activeElement===out) center.focus({preventScroll:true})
     out.disabled = zoom<=1
     closer.disabled = zoom>=2.6
     // Buttons stay over the real attachment points, including after a pinch or a resize.
@@ -97,7 +105,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     })
     tools.hidden=true
     canvas.hidden=true
-    fullscreen(false)
+    closeExpanded()
   })
   canvas.addEventListener('webglcontextrestored',()=>{
     canvas.hidden=tools.hidden=false
@@ -111,6 +119,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     zoom=1
     focus=3.26
     index=0
+    if (expanded==='auto') setExpanded('none')
     draw()
   }
   function move(dx:number,dy:number) {
@@ -118,24 +127,42 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     elevation = clamp(elevation + dy*pi/canvas.clientHeight,0,pi/2-.005)
     draw()
   }
+  // Keep the same canvas and its pointer captures throughout the transition.
+  // Any close-up opens the whole viewport, never a cropped editor thumbnail.
+  function syncExpansion() {
+    if (zoom>1 && expanded==='none') setExpanded('auto')
+    else if (zoom===1 && expanded==='auto' && !pointers.size) setExpanded('none')
+  }
   function magnify(ratio:number, y=0) {
     const before = zoom
     zoom = clamp(zoom*ratio,1,2.6)
-    focus = zoom===1 ? 3.26 : clamp(focus + y*7*(1/before-1/zoom),1,5.55)
+    if (zoom<1.015) zoom=1
+    focus = zoom===1 ? 3.26 : clamp(focus + y*7*(1/before-1/zoom),.8,5.75)
+    syncExpansion()
     draw()
   }
-  function fullscreen(open:boolean) {
+  function setExpanded(mode: typeof expanded) {
+    expanded=mode
+    const open=mode!=='none'
     document.body.classList.toggle('explore',open)
     const label = open ? 'Salir de la vista ampliada' : 'Ampliar vista'
     expand.setAttribute('aria-label',label)
+    expand.setAttribute('aria-expanded',String(open))
     expand.title=label
     expand.innerHTML = glyph(open ? 'M6 6l12 12M6 18L18 6' : 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6')
     draw()
   }
+  function closeExpanded() {
+    if (expanded==='none') return
+    setExpanded('none')
+    reset()
+    if (document.activeElement===out && out.disabled) expand.focus({preventScroll:true})
+  }
+  expand.setAttribute('aria-expanded','false')
   window.addEventListener('keydown',e=>{
-    if (e.key==='Escape' && !document.querySelector('dialog[open]')) fullscreen(false)
+    if (e.key==='Escape' && !document.querySelector('dialog[open]')) closeExpanded()
   })
-  expand.onclick=()=>fullscreen(!document.body.classList.contains('explore'))
+  expand.onclick=()=>expanded==='none' ? setExpanded('manual') : closeExpanded()
   out.onclick=()=>magnify(1/1.3)
   closer.onclick=()=>magnify(1.3)
   center.onclick=reset
@@ -146,6 +173,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     focus=p.y
     zoom=2
     index=i
+    syncExpansion()
     draw()
   }
   next.onclick=()=>aim((index+1)%balls.children.length)
@@ -193,7 +221,10 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
         if(length>8) {
           const box=canvas.getBoundingClientRect()
           magnify(other.distanceTo(previous)/length,.5-((previous.y+other.y)*.5-box.top)/box.height)
-          if (zoom>1) focus=clamp(focus+dy*3.5/(zoom*box.height),1,5.55)
+          if (zoom>1) {
+            const span = 2*Math.max(3.55,2.66/(box.width/box.height))/zoom
+            focus=clamp(focus+dy*.5*span/box.height,.8,5.75)
+          }
         }
       } else {
         previous.set(e.clientX,e.clientY)
@@ -201,7 +232,10 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       }
     },{signal})
     for (const type of ['pointerup','pointercancel','lostpointercapture'] as const) {
-      root.addEventListener(type,e=>pointers.delete(e.pointerId),{signal})
+      root.addEventListener(type,e=>{
+        pointers.delete(e.pointerId)
+        if (!pointers.size) syncExpansion()
+      },{signal})
     }
     root.addEventListener('click',e=>{
       if(dragged && e.detail) { e.preventDefault(); e.stopPropagation() }
@@ -214,7 +248,10 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       markers=Array.from(root.querySelectorAll<HTMLElement>('.ornament'))
       design=value
       // A new page or removal changes which note occupies each anchor.
-      if (items.length || balls.children.length) reset()
+      if (items.length || balls.children.length) {
+        closeExpanded()
+        reset()
+      }
       balls.clear()
       items.forEach((item,i)=>{
         const ball=makeBauble(item.color,i)
@@ -288,7 +325,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       }
     },
     reset,
-    leave:()=>fullscreen(false)
+    leave:closeExpanded
   }
 }
 

@@ -36,15 +36,15 @@ button svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 2; str
 @media (hover: hover) {
   button:enabled:hover, a:hover { filter: brightness(1.1); transform: translateY(-2px) }
 }
-#landscape, .snow { position: absolute; inset: 0; overflow: hidden; z-index: -1 }
+#landscape, .stars { position: absolute; inset: 0; overflow: hidden; z-index: -1 }
 #landscape {
   background: radial-gradient(ellipse at 32% 64%,#eac3ff7d,transparent 38%),
     radial-gradient(ellipse at 90% 62%,#ffb88c90,transparent 44%),
     linear-gradient(171deg,#141433 3%,#423573 39%,#8d70b3 59%,#ffbbad 77%);
 }
-.hills { position: absolute; width: 100%; height: 45%; bottom: 0; left: 0 }
-.snow i { position: absolute; width: var(--s); aspect-ratio: 1; background: #fffdf6; border-radius: 50% }
-.snow i.spark { width: calc(3 * var(--s)); background: #ffedbe; clip-path: polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%) }
+.hills { position: absolute; width: 100%; height: 45%; bottom: 0; left: 0; transform: translateX(var(--landscape-drift,0px)) scale(1.025); transform-origin: 50% 100% }
+.stars i { position: absolute; width: var(--s); aspect-ratio: 1; background: #fffdf6; border-radius: 50% }
+.stars i.spark { width: calc(3 * var(--s)); background: #ffedbe; clip-path: polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%) }
 header { display: flex; align-items: center; gap: 12px; width: min(90%,1440px); margin: 0 auto; padding: max(24px,env(safe-area-inset-top)) 0 12px }
 .brand { margin-right: auto; font: 650 1.9rem var(--serif); letter-spacing: -.05em; gap: 8px }
 .brand svg { width: 33px }
@@ -245,10 +245,6 @@ dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); col
 .spatial > svg { display: none }
 .spatial > canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; outline-offset: -3px }
 .spatial > canvas:active { cursor: grabbing }
-body:not(.explore) .spatial > canvas:not([data-zoom="1.00"]) {
-  mask-image: linear-gradient(to right,transparent,#000 5% 95%,transparent), linear-gradient(transparent,#000 5% 95%,transparent);
-  mask-composite: intersect;
-}
 .spatial .ornament span { display: none }
 .spatial .ornament { min-height: 44px }
 .spatial button.ornament:hover { box-shadow: inset 0 0 7px #fff8, 0 0 14px #ffe4ab80 }
@@ -263,9 +259,15 @@ body:not(.explore) .spatial > canvas:not([data-zoom="1.00"]) {
 /* WebGL reads the portrait from its lower left corner. */
 .orbit canvas { scale: 1 -1; translate: 0 -86% }
 .explore .panel, .explore header { display: none }
-.explore { overflow: hidden }
+.explore { height: 100dvh; min-height: 0; overflow: hidden }
 .explore main { display: block; width: 100%; padding: 0 }
-.explore .scene { height: 100dvh; display: grid; grid-template-rows: 1fr auto; padding-bottom: max(14px,env(safe-area-inset-bottom)) }
+.explore .scene { position: fixed; inset: 0; width: 100%; height: 100dvh; display: block; padding: 0 }
+.explore .view-tools {
+  position: absolute; bottom: max(14px,env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
+  max-width: calc(100% - 24px); padding: 3px 6px;
+}
+.explore .tree.spatial { filter: none }
+.explore .tree.spatial > canvas { outline-offset: -4px }
 body.explore .scene .tree.spatial { width: 100%; height: 100%; min-width: 0; min-height: 0; aspect-ratio: auto }
 @media (max-width: 800px), (orientation: portrait) {
   .scene:has(.spatial) { gap: 0 }
@@ -284,4 +286,38 @@ body.explore .scene .tree.spatial { width: 100%; height: 100%; min-width: 0; min
 }
 @media (prefers-reduced-motion: reduce) {
   .orbit canvas { transform: none }
+}
+
+/* The snowfall consists of two repeating textures. Only their transforms
+   animate, independently of the WebGL renderer and its on-demand draws. */
+#landscape { pointer-events: none }
+.stars { animation: starlight 8s ease-in-out infinite alternate }
+@keyframes starlight { from { opacity: .7 } to { opacity: 1 } }
+.snowfall { position: absolute; inset: calc(-1 * var(--period)) 0 0; pointer-events: none; background-repeat: repeat; animation: snow-drift var(--speed) linear infinite }
+.snowfall.far {
+  --period: 340px; --speed: 23s;
+  background-size: 269px var(--period);
+  background-image:
+    radial-gradient(circle at 22px 41px,#fffdf0a0 0 1px,transparent 1.7px),
+    radial-gradient(circle at 175px 96px,#dfeaffb0 0 1px,transparent 1.5px),
+    radial-gradient(circle at 98px 163px,#fff9 0 .8px,transparent 1.5px),
+    radial-gradient(circle at 232px 225px,#fff9 0 1.1px,transparent 1.7px),
+    radial-gradient(circle at 48px 288px,#fff9 0 1px,transparent 1.6px),
+    radial-gradient(circle at 151px 319px,#fff9 0 .7px,transparent 1.5px);
+}
+.snowfall.near {
+  --period: 410px; --speed: 13s;
+  background-size: 383px var(--period);
+  background-image:
+    radial-gradient(circle at 83px 22px,#fffdf4c9 0 1.7px,#fff5 2.4px,transparent 3.4px),
+    radial-gradient(circle at 318px 116px,#fffdf4b8 0 1.8px,#fff3 2.8px,transparent 3.6px),
+    radial-gradient(circle at 207px 277px,#f6f7ffc9 0 1.3px,#fff5 2.1px,transparent 3px),
+    radial-gradient(circle at 39px 347px,#fffdf4c0 0 1.9px,#fff3 2.8px,transparent 4px);
+}
+@keyframes snow-drift { from { transform: translate3d(0,0,0) } to { transform: translate3d(0,var(--period),0) } }
+.night .snowfall { opacity: 1 }
+.night .stars { opacity: .95 }
+@media (prefers-reduced-motion: reduce) {
+  .hills { transform: scale(1.025) }
+  .snowfall { display: none }
 }
