@@ -74,11 +74,10 @@ export function tree(items: Ornament[], interactive: boolean, design = 0) {
       <radialGradient id="glow"><stop stop-color="#fffce2"/><stop offset=".22" stop-color="#ffdc90" stop-opacity=".66"/><stop offset="1" stop-color="#ffbe74" stop-opacity="0"/></radialGradient>
       <linearGradient id="base"><stop stop-color="#fff"/><stop offset=".1" stop-color="#948ad0"/><stop offset=".35" stop-color="#dbedff"/><stop offset=".8" stop-color="#8179bc"/><stop offset=".98" stop-color="#ffebfa"/></linearGradient>
     </defs>
-    <ellipse cx="250" cy="559" rx="211" ry="33" fill="#190c49" opacity=".23"/>
-    <path d="M69 531h362v16a181 33 0 0 1-362 0z" fill="url(#base)" stroke="#fff"/>
-    <ellipse cx="250" cy="531" rx="181" ry="33" fill="#d2cdff" stroke="#fff" stroke-width="2"/>
-    <ellipse cx="250" cy="531" rx="151" ry="23" fill="${d}" opacity=".44"/>
-    <rect x="228" y="470" width="44" height="66" rx="8" fill="url(#base)"/>
+    <ellipse cx="250" cy="548" rx="98" ry="15" fill="#190c09" opacity=".34"/>
+    <path d="M197 503h106l12 32q-65 25-130 0z" fill="#79462b" stroke="#ad8054" stroke-width="2"/>
+    <ellipse cx="250" cy="503" rx="53" ry="11" fill="#52311e" stroke="#c19360" stroke-width="2"/>
+    <rect x="228" y="470" width="44" height="40" rx="5" fill="#69432b"/>
     ${ribbon(222,350,-4,lamps)}${ribbon(180,265,3,lamps)}${ribbon(144,183,-5,lamps)}${ribbon(103,106,5,lamps)}
     <g transform="translate(250 62)">
       <circle r="99" fill="url(#glow)"/>

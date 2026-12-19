@@ -53,28 +53,6 @@ export function decorations(compact = false) {
   const group = new T.Group()
   // Turned walnut base with brass inlay.
   const profile = [[0,0],[.8,0],[.87,.05],[.87,.15],[.81,.20],[.59,.22],[.47,.36],[.48,.45],[.43,.47],[0,.47]]
-  const stone = document.createElement('canvas')
-  stone.width=stone.height=512
-  const ctx=stone.getContext('2d')!
-  const image=ctx.createImageData(512,512)
-  for(let y=0;y<512;y++) for(let x=0;x<512;x++){
-    const wave=x*.014+y*.008+Math.sin(y*.014)*.94+Math.sin(x*.018+y*.031)*.41+
-      Math.sin(x*.043-y*.023)*.13+Math.sin(x*.1+y*.15)*.042+Math.sin(y*.21-x*.19)*.013
-    const vein=Math.pow(Math.abs(Math.cos(wave)),270)
-    const v=200-vein*50+Math.sin(x*.17+y*.13)*2+Math.sin(x*.055-y*.031)*6
-    const i=(y*512+x)*4
-    image.data[i]=v; image.data[i+1]=v-3; image.data[i+2]=v-9; image.data[i+3]=255
-  }
-  ctx.putImageData(image,0,0)
-  const marble=new T.CanvasTexture(stone)
-  marble.colorSpace=T.SRGBColorSpace
-  marble.wrapS=marble.wrapT=T.RepeatWrapping
-  marble.anisotropy=compact ? 2 : 4
-  const floor=new T.Mesh(new T.CircleGeometry(2.12,80),new T.MeshStandardMaterial({map:marble,roughness:.27,metalness:.08}))
-  floor.rotation.x=-Math.PI/2;floor.position.y=-.035;group.add(floor)
-  const lip=new T.Mesh(new T.CylinderGeometry(2.12,2.1,.063,80),gold)
-  lip.position.y=-.07
-  group.add(lip)
   const pot = new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),48),
     new T.MeshStandardMaterial({color:0x713921,roughness:.48}))
   group.add(pot)
@@ -85,11 +63,15 @@ export function decorations(compact = false) {
     group.add(trim)
   }
   const map = glowMap()
-  const shadow = new T.Mesh(new T.PlaneGeometry(5.4,4),
-    new T.MeshBasicMaterial({map,transparent:true,color:0x100c27,depthWrite:false,opacity:.94}))
-  shadow.rotation.x = -Math.PI/2
-  shadow.position.y = -.018
-  group.add(shadow)
+  // The foot rests directly on the room floor. Two soft contact shadows
+  // blend the stand into the photographic background without a floating disc.
+  for (const [w,d,opacity,y] of [[4.5,3.8,.38,-.035],[2.25,2.1,.9,-.012]]) {
+    const shadow = new T.Mesh(new T.PlaneGeometry(w,d),
+      new T.MeshBasicMaterial({map,transparent:true,color:0x160d08,depthWrite:false,opacity}))
+    shadow.rotation.x=-Math.PI/2
+    shadow.position.y=y
+    group.add(shadow)
+  }
   const tops = [star(),emblem(false),emblem(true)]
   for (const top of tops) {
     top.position.y = 6.14
@@ -139,30 +121,14 @@ export function decorations(compact = false) {
   } }
 }
 
-// A small studio panorama adds distinct softbox reflections to lacquer and brass.
+// Direct fill complements the photographic environment lighting and keeps
+// the branches readable on dark displays while the HDRI loads.
 export function studio(scene:T.Scene) {
-  const canvas = document.createElement('canvas')
-  canvas.width=256
-  canvas.height=128
-  const ctx=canvas.getContext('2d')!
-  const sky=ctx.createLinearGradient(0,0,0,128)
-  for(const [offset,color] of [[0,'#dfecff'],[.47,'#64688d'],[.53,'#242039'],[1,'#b77960']] as const) sky.addColorStop(offset,color)
-  ctx.fillStyle=sky
-  ctx.fillRect(0,0,256,128)
-  ctx.fillStyle='#fffbf6'
-  ctx.fillRect(201,29,25,24)
-  ctx.fillRect(154,30,7,36)
-  ctx.fillRect(20,25,28,30)
-  const env = new T.CanvasTexture(canvas)
-  env.colorSpace = T.SRGBColorSpace
-  env.mapping = T.EquirectangularReflectionMapping
-  scene.environment=env
   scene.environmentIntensity=.78
-  scene.add(new T.HemisphereLight(0xfff7f0,0xb5b6e1,.86))
-  for (const [x,y,z,color,intensity] of [[-4,8,6,0xffe6c4,2.1],[4,2,2,0xa4caff,1.08],[1,4,-5,0xffe3af,2.8]]) {
+  scene.add(new T.HemisphereLight(0xffe6ce,0x897566,.65))
+  for (const [x,y,z,color,intensity] of [[-4,8,6,0xffe6c4,1.3],[4,2,2,0xffddbc,.6],[1,4,-5,0xffe3af,1.6]]) {
     const light=new T.DirectionalLight(color,intensity)
     light.position.set(x,y,z)
     scene.add(light)
   }
 }
-

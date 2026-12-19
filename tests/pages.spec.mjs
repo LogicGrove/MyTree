@@ -111,11 +111,12 @@ test('Pages shares the public preview and keeps the private key under /MyTree/',
   })
 })
 
-test('3D view rotates, zooms, stops at the horizon and resets', async ({ page }) => {
+test('3D view rotates and zooms at fixed eye height with HDR reflections', async ({ page }) => {
   await withBuild('', async url => {
     await page.goto(url)
     const canvas = page.locator('.tree > canvas')
     await expect(canvas).toBeVisible({ timeout: 15000 })
+    await expect(canvas).toHaveAttribute('data-environment','hdr',{timeout:15000})
     await canvas.focus()
     const initial = await canvas.getAttribute('data-azimuth')
     await canvas.press('ArrowRight')
@@ -129,11 +130,12 @@ test('3D view rotates, zooms, stops at the horizon and resets', async ({ page })
     await canvas.evaluate(el => {
       for (let i=0;i<25;i++) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
     })
-    await expect.poll(async () => Number(await canvas.getAttribute('data-elevation'))).toBe(0)
+    await expect(canvas).toHaveAttribute('data-eye-height','3.35')
     await canvas.evaluate(el => {
       for (let i=0;i<25;i++) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
     })
-    await expect(canvas).toHaveAttribute('data-elevation','90')
+    await expect(canvas).toHaveAttribute('data-eye-height','3.35')
+    expect(Number(await canvas.getAttribute('data-elevation'))).toBeLessThan(12)
     await page.getByRole('button', { name: 'Centrar árbol' }).click()
     await expect(canvas).toHaveAttribute('data-zoom','1.00')
     await expect(canvas).toHaveAttribute('data-azimuth',initial)

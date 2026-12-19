@@ -1,5 +1,7 @@
 import { compact, flatOrbit, orbitRoom } from './room'
 import * as T from 'three'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import roomHDR from './chalet-light.hdr?url'
 import { makeBauble } from './baubles'
 import { makeFir } from './fir'
 import { decorations, studio } from './decor'
@@ -33,7 +35,16 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   const [out,center,closer,next,expand] = tools.querySelectorAll('button')
   let root: HTMLElement
   let markers: HTMLElement[] = []
-  let angle = 0, elevation = .115, zoom = 1, focus = 3.00
+  let angle = 0, zoom = 1, focus = 3.00
+  const eyeHeight = 3.35
+  // World-relative reflection orientation: room u=.5 faces -Z.
+  scene.environmentRotation.y = pi/2
+  new HDRLoader().load(roomHDR, texture => {
+    texture.mapping = T.EquirectangularReflectionMapping
+    scene.environment = texture
+    canvas.dataset.environment = "hdr"
+    draw()
+  }, undefined, () => { canvas.dataset.environment = "unavailable" })
   let expanded: 'none' | 'auto' | 'manual' = 'none'
   let design = 0, index = 0, frame = 0
   let width = 0, height = 0
@@ -51,15 +62,13 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     if (canvas.width!==w || canvas.height!==h) renderer.setSize(w,h,false)
     camera.aspect = w/h
     const distance = Math.max(3.83,2.50/camera.aspect)/Math.tan(pi/12)/zoom
-    camera.position.setFromSphericalCoords(distance,pi/2-elevation,angle)
-    // Keep even the closest overhead view clear of the topper.
-    const target = T.MathUtils.lerp(focus,3.00,Math.sin(elevation)**2)
-    camera.position.y += target
-    camera.lookAt(0,target,0)
+    camera.position.set(distance*Math.sin(angle),eyeHeight,distance*Math.cos(angle))
+    camera.lookAt(0,focus,0)
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
     orbitRoom(angle)
-    canvas.dataset.elevation = String(Math.round(elevation*180/pi))
+    canvas.dataset.elevation = String(Math.round(Math.atan2(eyeHeight-3.00,distance)*180/pi))
+    canvas.dataset.eyeHeight = String(eyeHeight)
     canvas.dataset.azimuth = String(Math.round(angle*180/pi))
     canvas.dataset.zoom = zoom.toFixed(2)
     if (zoom<=1 && document.activeElement===out) center.focus({preventScroll:true})
@@ -72,7 +81,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       const facing = (pos.x*Math.sin(angle)+pos.z*Math.cos(angle))/Math.hypot(pos.x,pos.z)
       eye.copy(pos).applyMatrix4(camera.matrixWorldInverse)
       point.copy(pos).project(camera)
-      marker.hidden = (facing < -.4 && elevation<1.17) || Math.abs(point.x)>1 || Math.abs(point.y)>1
+      marker.hidden = facing < -.4 || Math.abs(point.x)>1 || Math.abs(point.y)>1
       const size = height*ball.scale.x/(-eye.z*Math.tan(pi/12))
       marker.style.cssText = `left:${(1+point.x)*50}%;top:${(1-point.y)*50}%;width:${Math.max(44,size)}px;z-index:${Math.round(1000+eye.z*20)}`
     })
@@ -82,7 +91,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   }
   function lighting() {
     const night = document.body.classList.contains('night')
-    scene.environmentIntensity=night ? .42 : .78
+    scene.environmentIntensity=night ? .60 : 1.05
     for (const light of scene.children) if(light instanceof T.DirectionalLight || light instanceof T.HemisphereLight) {
       if(light.userData.dayIntensity===undefined) light.userData.dayIntensity=light.intensity
       light.intensity=light.userData.dayIntensity*(night ? .42 : 1)
@@ -121,7 +130,6 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   })
   function reset() {
     angle=0
-    elevation=.115
     zoom=1
     focus=3.00
     index=0
@@ -130,7 +138,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   }
   function move(dx:number,dy:number) {
     angle = (angle-dx*2*pi/canvas.clientWidth)%(2*pi)
-    elevation = clamp(elevation + dy*pi/canvas.clientHeight,0,pi/2-.005)
+    if (zoom>1) focus = clamp(focus + dy*5/zoom/canvas.clientHeight,.8,5.75)
     draw()
   }
   // Keep the same canvas and its pointer captures throughout the transition.
@@ -175,7 +183,6 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   function aim(i:number) {
     const p = balls.children[i].position
     angle=Math.atan2(p.x,p.z)
-    elevation=.07
     focus=p.y
     zoom=2
     index=i
@@ -295,6 +302,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       const closeUp = new T.Scene()
       closeUp.environment=scene.environment
       closeUp.environmentIntensity=scene.environmentIntensity
+      closeUp.environmentRotation.copy(scene.environmentRotation)
       for(const light of scene.children) if(light instanceof T.Light) closeUp.add(light.clone())
       closeUp.add(model)
       const portrait=new T.PerspectiveCamera(30,1,.1,20)

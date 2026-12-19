@@ -14,7 +14,7 @@ let draw: ((angle: number) => void) | undefined
 const tau = Math.PI * 2
 
 // Bound both fields of view. A portrait screen shows a taller slice, never
-// the poles. Keep the horizon level while the tree can tilt all the way up.
+// the poles. Keep the horizon level and frame more of the floor.
 function view(width: number, height: number) {
   const ratio = width/height
   const y = Math.min(.94, 1.01/ratio)
@@ -62,7 +62,7 @@ function project(image: HTMLImageElement) {
     void main(){
       vec2 p=pos*span;
       float u=heading+atan(p.x)/6.28318530718;
-      float v=.5-atan(p.y-.22,sqrt(1.+p.x*p.x))/3.14159265359;
+      float v=.5-atan(p.y-.65,sqrt(1.+p.x*p.x))/3.14159265359;
       color=texture(pano,vec2(u,v));
     }`)
   gl.linkProgram(program)
@@ -124,7 +124,7 @@ function software(image: HTMLImageElement) {
       const u=Math.floor((center+Math.atan(px)/tau)*2048)
       const norm=Math.hypot(1,px)
       for (let j=0;j<h;j++) {
-        const py=(1-(2*j+1)/h)*y-.22
+        const py=(1-(2*j+1)/h)*y-.65
         const v=Math.floor((.5-Math.atan(py/norm)/Math.PI)*1024)
         map[j*w+i]=v*2048+u
       }
