@@ -11,6 +11,8 @@ const glyph = (path:string) => `<svg aria-hidden="true" viewBox="0 0 24 24"><pat
 
 function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
   const renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true})
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  renderer.toneMappingExposure=1.15
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(30,1,.1,80)
   studio(scene)
@@ -84,6 +86,11 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   }
   function lighting() {
     const night = document.body.classList.contains('night')
+    scene.environmentIntensity=night ? .42 : .78
+    for (const light of scene.children) if(light instanceof T.DirectionalLight || light instanceof T.HemisphereLight) {
+      if(light.userData.dayIntensity===undefined) light.userData.dayIntensity=light.intensity
+      light.intensity=light.userData.dayIntensity*(night ? .42 : 1)
+    }
     fir.tint(design%4,night)
     decor.update(design,night)
     canvas.dataset.lighting = night ? 'night' : 'day'
@@ -357,3 +364,4 @@ export function leaveViewer() {
   viewer?.leave()
   viewer?.reset()
 }
+

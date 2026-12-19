@@ -7,7 +7,13 @@ export function setupLights(button: HTMLButtonElement) {
   let lux: number | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
 
+  function festive() {
+    const now = new Date()
+    const opening = Date.parse(document.body.dataset.christmas || '')
+    return (Number.isFinite(opening) && now.getTime() >= opening) || (now.getMonth() === 11 && now.getDate() === 25)
+  }
   function set(on: boolean) {
+    if (automatic && festive()) on = true
     document.body.classList.toggle('night', on)
     button.setAttribute('aria-pressed', String(on))
   }
@@ -32,7 +38,9 @@ export function setupLights(button: HTMLButtonElement) {
   // This fallback is only for the scenery. Message release stays server-side.
   function schedule() {
     clearTimeout(timer)
-    if (!automatic || document.hidden || lux !== null) return
+    if (!automatic || document.hidden) return
+    if (festive()) { set(true); status(); timer = setTimeout(schedule, 30000); return }
+    if (lux !== null) { timer = setTimeout(schedule, 30000); return }
     const now = new Date()
     const hour = now.getHours()
     const night = hour < 8 || hour >= 19
@@ -40,7 +48,7 @@ export function setupLights(button: HTMLButtonElement) {
     const next = new Date(now)
     if (hour >= 19) next.setDate(next.getDate() + 1)
     next.setHours(night ? 8 : 19, 0, 0, 0)
-    timer = setTimeout(schedule, next.getTime() - now.getTime())
+    timer = setTimeout(schedule, Math.min(30000,next.getTime() - now.getTime()))
     status()
   }
 
@@ -70,7 +78,6 @@ export function setupLights(button: HTMLButtonElement) {
           }
           return
         }
-        clearTimeout(timer)
         lux = reading
         // Hysteresis prevents flicker near a single threshold.
         if (lux < 25) set(true)
@@ -98,7 +105,9 @@ export function setupLights(button: HTMLButtonElement) {
     if (document.hidden) stop()
     else if (automatic) start()
   })
+  window.addEventListener('mytree-christmas', () => { if (automatic) schedule() })
   start()
   status()
   return status
 }
+

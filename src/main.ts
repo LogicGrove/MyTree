@@ -10,6 +10,7 @@ import { saved, trial } from './trial'
 import { setupGlass } from './glass'
 import { reveal } from './reveal'
 import { setupLights } from './lights'
+import { storyFile, downloadStory } from './share'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const dialog = $('dialog') as HTMLDialogElement
@@ -55,7 +56,7 @@ $('#help').onclick = () => {
     <ol>
       ${scene.querySelector('.spatial') ? '<li>Arrastra para girar el árbol. Separa dos dedos para explorar a pantalla completa. El botón con una bola te lleva a la siguiente. Pulsa 360° para centrar el árbol o × para volver.</li>' : '<li>Estás en la vista ilustrada. Para girar el árbol necesitas un navegador con WebGL 2.</li>'}
       <li>Añade una nota y toca su bola. Acepta el permiso de movimiento si te lo pide. Agita suavemente hasta que salga el papel. Si tu móvil vibra, notarás pulsos cada vez más largos.</li>
-      <li>Gíralo en horizontal para leer. También puedes pulsar <strong>Abrir sin agitar</strong> y <strong>Desplegar papel</strong>.</li>${sharing ? '<li>Para recibir mensajes, crea un árbol compartido. Guarda el enlace privado y envía solo la invitación. Las notas se abren el 25 de diciembre.</li>' : ''}
+      <li>Gíralo en horizontal para leer. También puedes pulsar <strong>Abrir sin agitar</strong> y <strong>Desplegar papel</strong>.</li>${sharing ? '<li>Para recibir mensajes, crea un árbol compartido. Guarda el enlace privado y envía solo la invitación. Las notas se abren el 25 de diciembre y el árbol enciende sus luces automáticamente.</li>' : ''}
     </ol>
     <div class="light-help">
       <strong>Luces del árbol</strong>
@@ -127,6 +128,8 @@ function enter(access: Access, account: boolean) {
 }
 
 function home() {
+  delete document.body.dataset.christmas
+  window.dispatchEvent(new Event('mytree-christmas'))
   const draft = saved()
   if (draft) design = draft.design
   const labels = [['Menta','Lila','Hielo','Rosa'], ['Estrella','Luna','Corazón'], ['Cálidas','Frías','Multicolor']]
@@ -185,10 +188,12 @@ function homeActions() {
     <p>Tu nombre será visible para tus invitados. Abrirás las notas a partir del 25 de diciembre a las 00:00 de tu zona horaria.</p>`,
   'Crear árbol', async data => {
     const username = String(data.get('username'))
-    const access = await api.create(String(data.get('person')), design, username, String(data.get('password')))
+    const person = String(data.get('person'))
+    const chosenDesign = design
+    const access = await api.create(person, chosenDesign, username, String(data.get('password')))
     return () => {
       enter(access, !!username)
-      links(access)
+      links(access, {name:person,design:chosenDesign,items:[]})
     }
   })
 }
@@ -215,12 +220,16 @@ $('#join').onclick = () => form('Visita un árbol',
   })
 
 
-function links(access: Access) {
+function links(access: Access, data: Pick<Tree,'name'|'design'|'items'>) {
   modal('Mis enlaces', `
     <p>Código de invitación <strong>${access.code}</strong></p>
     <label>Enlace para invitados<input id="invite" readonly></label>
     <button id="copy-invite" class="primary">Copiar invitación</button>
-    <button id="share-invite" class="secondary" hidden>Compartir invitación</button>
+    <button id="share-invite" class="secondary">Compartir enlace</button>
+    <button id="whatsapp" class="secondary">Enviar enlace por WhatsApp</button>
+    <button id="share-story" class="secondary" disabled>Preparando imagen…</button>
+    <button id="download-story" class="secondary" disabled>Descargar historia</button>
+    <p>Comparte la imagen en WhatsApp o Instagram. En Instagram añade el enlace con el sticker de enlace; en WhatsApp pega el enlace en otra historia o en el chat.</p>
     <hr>
     <label>Enlace privado<input id="private" readonly></label>
     <p>Guárdalo en un lugar seguro. Quien lo tenga puede leer tus notas desde Navidad y borrar el árbol. Si pierdes todos tus accesos, no podremos recuperarlos.</p>
@@ -247,14 +256,33 @@ function links(access: Access) {
     }
   }
   const share = $<HTMLButtonElement>('#share-invite')
-  share.hidden = typeof navigator.share !== 'function'
+  share.hidden = false
   share.onclick = async () => {
     try {
-      await navigator.share({title:'MyTree',text:'¿Me dejas un mensaje para Navidad?',url:$<HTMLInputElement>('#invite').value})
+      if (!navigator.share) { $('#copy-invite').click(); return }
+      await navigator.share({title:'MyTree',text:'¿Me dejas un mensaje para Navidad en mi árbol de '+data.name+'?',url:$<HTMLInputElement>('#invite').value})
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) $('#copy-invite').click()
     }
   }
+  $('#whatsapp').onclick = () => {
+    const invite = $<HTMLInputElement>('#invite').value
+    window.open('https://wa.me/?text='+encodeURIComponent('¿Me dejas un mensaje para Navidad? '+invite),'_blank','noopener,noreferrer')
+  }
+  const story = $<HTMLButtonElement>('#share-story')
+  const download = $<HTMLButtonElement>('#download-story')
+  const invite = $<HTMLInputElement>('#invite').value
+  void storyFile(data, invite).then(file => {
+    story.disabled = download.disabled = false
+    story.textContent = 'Compartir historia personalizada'
+    download.onclick = () => downloadStory(file)
+    story.onclick = async () => {
+      try {
+        if (navigator.canShare?.({files:[file]}) && navigator.share) await navigator.share({files:[file]})
+        else downloadStory(file)
+      } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) downloadStory(file) }
+    }
+  }).catch(() => { story.textContent = 'No se pudo preparar la historia'; })
   $('#delete').onclick = () => form('¿Eliminar árbol?', '<p>Se perderán todos los mensajes y ambos enlaces dejarán de funcionar. No podrás recuperarlos.</p>', 'Sí, eliminar',
     async () => {
       await api.delete(access)
@@ -286,6 +314,8 @@ function write(code: string, author?: string, publicKey?: string) {
 }
 
 function showTree(access: Access, data: Tree) {
+  document.body.dataset.christmas = !access.key && access.code === 'prueba' ? '' : data.opensAt
+  window.dispatchEvent(new Event('mytree-christmas'))
   const count = data.items.length
   const testing = access.code === 'prueba'
   const owner = testing || Boolean(access.key)
@@ -339,7 +369,7 @@ function showTree(access: Access, data: Tree) {
   actions.innerHTML = (last ? `<nav><button aria-label="Anterior" ${!page ? 'disabled' : ''}>‹</button>${page+1} / ${last+1}<button aria-label="Siguiente" ${page === last ? 'disabled' : ''}>›</button></nav>` : '') +
     (testing ? `<button id="send" class="primary">${icon('mail')} Añadir nota</button>
     <a class="secondary" href="#">Editar diseño</a><button class="danger" id="delete">Borrar prueba</button>` :
-    owner ? `<button id="links" class="primary">${icon('share')} Mis enlaces</button>
+    owner ? `<button id="links" class="primary">${icon('share')} Compartir mi árbol</button>
     <button id="update" class="glass">${icon('refresh')} Actualizar</button>` :
     `<button id="send" class="primary">${icon('mail')} Dejar un mensaje</button>`)
   if (last) {
@@ -354,7 +384,7 @@ function showTree(access: Access, data: Tree) {
         return () => { location.hash = '' }
       })
   } else if (owner) {
-    $('#links').onclick = () => links(access)
+    $('#links').onclick = () => links(access, data)
     $('#update').onclick = () => void render()
   } else $('#send').onclick = () => write(access.code, undefined, data.publicKey)
 }
@@ -416,3 +446,4 @@ window.addEventListener('hashchange', () => {
   void render()
 })
 void render()
+

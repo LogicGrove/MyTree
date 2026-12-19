@@ -137,7 +137,8 @@ export function makeFir() {
   const foliage = new T.BufferGeometry()
   foliage.setAttribute('position',new T.BufferAttribute(positions.subarray(0,cursor),3))
   foliage.setAttribute('color',new T.BufferAttribute(colors.subarray(0,cursor),3))
-  const needles = new T.MeshBasicMaterial({side:T.DoubleSide, vertexColors:true})
+  foliage.computeVertexNormals()
+  const needles = new T.MeshStandardMaterial({side:T.DoubleSide, vertexColors:true, roughness:.88, metalness:0})
   const leaves = new T.Mesh(foliage,needles)
   group.add(bark,leaves)
   const palette = ['#4fa87a','#b592eb','#95d2ed','#ef9fba'].map(c=>new T.Color(c))
@@ -145,3 +146,4 @@ export function makeFir() {
     needles.color.copy(palette[index]).multiplyScalar(night ? .72 : 1.16)
   } }
 }
+

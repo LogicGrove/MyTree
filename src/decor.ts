@@ -53,6 +53,24 @@ export function decorations() {
   const group = new T.Group()
   // Turned walnut base with brass inlay.
   const profile = [[0,0],[.8,0],[.87,.05],[.87,.15],[.81,.20],[.59,.22],[.47,.36],[.48,.45],[.43,.47],[0,.47]]
+  const stone = document.createElement('canvas')
+  stone.width=stone.height=512
+  const ctx=stone.getContext('2d')!
+  const image=ctx.createImageData(512,512)
+  for(let y=0;y<512;y++) for(let x=0;x<512;x++){
+    const wave=x*.029+y*.012+Math.sin(y*.025)*1.8+Math.sin(x*.018+y*.031)*1.1
+    const vein=Math.pow(Math.abs(Math.cos(wave)),35)
+    const v=228-vein*88+Math.sin(x*.17+y*.13)*2+Math.sin(x*.055-y*.031)*7
+    const i=(y*512+x)*4
+    image.data[i]=v; image.data[i+1]=v-3; image.data[i+2]=v-9; image.data[i+3]=255
+  }
+  ctx.putImageData(image,0,0)
+  const marble=new T.CanvasTexture(stone)
+  marble.colorSpace=T.SRGBColorSpace
+  marble.wrapS=marble.wrapT=T.RepeatWrapping
+  marble.repeat.set(2,2)
+  const floor=new T.Mesh(new T.CircleGeometry(3.12,80),new T.MeshStandardMaterial({map:marble,roughness:.27,metalness:.08}))
+  floor.rotation.x=-Math.PI/2;floor.position.y=-.035;group.add(floor)
   const pot = new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),48),
     new T.MeshStandardMaterial({color:0x713921,roughness:.48}))
   group.add(pot)
@@ -66,6 +84,7 @@ export function decorations() {
   const shadow = new T.Mesh(new T.PlaneGeometry(5.4,4),
     new T.MeshBasicMaterial({map,transparent:true,color:0x100c27,depthWrite:false,opacity:.94}))
   shadow.rotation.x = -Math.PI/2
+  shadow.position.y = -.018
   group.add(shadow)
   const tops = [star(),emblem(false),emblem(true)]
   for (const top of tops) {
@@ -97,6 +116,7 @@ export function decorations() {
   coords.forEach((v,i)=>bulbs.setMatrixAt(i,new T.Matrix4().setPosition(v)))
   group.add(bulbs,sparks)
   const palettes = [[0xffb443],[0x8bddff],[0xff4864,0x55ffe1,0x9b85ff,0xffcb43]].map(row=>row.map(c=>new T.Color(c)))
+  const glowLights = [12,35,60,85,100].map(i=>{const l=new T.PointLight(0xffc66b,0,2.4,2);l.position.copy(coords[i]);group.add(l);return l})
   return { group, update(design:number, night:boolean) {
     tops.forEach((top,i)=>top.visible = Math.floor(design/4)%3===i)
     const lights = palettes[Math.floor(design/12)]
@@ -108,6 +128,7 @@ export function decorations() {
     })
     colors.needsUpdate = true
     bulbs.instanceColor!.needsUpdate = true
+    glowLights.forEach((lamp,i)=>{lamp.color.copy(lights[i%lights.length]);lamp.intensity=night ? 3.2 : 0})
     sparks.visible = night
     sparks.material.size = 1.3
     halo.material.opacity = night ? .95 : .56
@@ -140,3 +161,4 @@ export function studio(scene:T.Scene) {
     scene.add(light)
   }
 }
+
