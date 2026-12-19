@@ -106,6 +106,25 @@ test('only the owner gets the encrypted note after the server unlocks it', async
   assert.deepEqual(JSON.parse(new TextDecoder().decode(plaintext)), { ...guest, color: 'ruby', ...note })
 })
 
+test('locked guest and owner views show new designs and legacy colors without exposing envelopes or headers', async () => {
+  const owner = await create()
+  const { code } = owner
+  await db.query("update mytree_private.trees set opens_at = now() + interval '1 day' where code=$1", [code])
+  await rpc('send', await letter(code))
+  for (const [color, ornament] of [['rose', 0], ['ice', 26], ['gold', 99]]) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ code, color, ...note }))
+    const envelope = await new CompactEncrypt(bytes)
+      .setProtectedHeader({ alg: 'ECDH-ES', enc: 'A256GCM', ornament }).encrypt(pair.publicKey)
+    await rpc('send', { code, color, envelope })
+  }
+  const guest = await rpc('view', { code })
+  assert.equal(guest.open, false)
+  assert.deepEqual(guest, await rpc('view', owner))
+  const styles = Object.fromEntries(guest.items.map(({ id, color, ...rest }) => [color, rest]))
+  assert.deepEqual(styles, { ruby: {}, rose: { ornament: 0 }, ice: { ornament: 26 }, gold: {} })
+  await assert.rejects(rpc('read', { ...owner, id: guest.items[1].id }), /locked/)
+})
+
 test('an owner cannot read or remove a note belonging to another tree', async () => {
   const a = await create()
   const b = await create()
@@ -165,3 +184,4 @@ test('only the creator chooses the shared design and new trees have no notes', a
     await assert.rejects(rpc('create', { ...fields(), design }), /invalid/)
   }
 })
+

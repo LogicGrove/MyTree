@@ -1,5 +1,6 @@
 import { createPublicKey } from 'node:crypto'
 import { decodeProtectedHeader } from 'jose'
+import { validOrnament } from './ornament.mjs'
 
 const matches = (value, pattern) => typeof value === 'string' && pattern.test(value)
 const uuid = value => matches(value, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
@@ -26,7 +27,8 @@ function validEnvelope(value, algorithm) {
   try {
     const header = decodeProtectedHeader(value)
     if (header.enc !== 'A256GCM' || header.alg !== algorithm) return false
-    return note ? only(header, 'alg', 'enc', 'epk') && validPublicKey(header.epk)
+    return note ? only(header, 'alg', 'enc', 'epk', 'ornament') && validPublicKey(header.epk)
+        && (!('ornament' in header) || validOrnament(header.ornament))
       : only(header, 'alg', 'enc')
   } catch { return false }
 }
@@ -66,3 +68,4 @@ export function validRequest(body) {
       return false
   }
 }
+

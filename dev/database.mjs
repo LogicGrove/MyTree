@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
+import { queryTree } from '../server/ornament.mjs'
 
 export async function database() {
   const db = new PGlite()
@@ -13,8 +14,8 @@ export async function database() {
   await db.exec('reset role; revoke create on database postgres from mytree_server;')
   const rpc = (operation, payload) => db.transaction(async tx => {
     await tx.exec('set local role mytree_server')
-    const result = await tx.query('select mytree_private.mytree($1, $2) as data', [operation, JSON.stringify(payload)])
-    return result.rows[0].data
+    return queryTree(tx, operation, payload)
   })
   return { db, rpc }
 }
+

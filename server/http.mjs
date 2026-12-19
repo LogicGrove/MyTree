@@ -1,4 +1,5 @@
 import { validRequest } from './validation.mjs'
+import { preview } from './preview.mjs'
 
 const statuses = new Map([
   ['invalid', 400], ['credentials', 401], ['denied', 403], ['locked', 403], ['missing', 404],
@@ -46,7 +47,29 @@ export function handler(rpc, allowedOrigin, ready = async () => false) {
       if (status === 429) res.setHeader('Retry-After', '60')
       res.writeHead(status).end(JSON.stringify({ message }))
     }
+    const failRpc = error => {
+      // Only application errors may leave the server. Never log note contents or keys.
+      const status = statuses.get(error.message)
+      if (status) return fail(status, error.message)
+      if (error.code === '22P02') return fail(400)
+      console.error('MyTree database request failed')
+      return fail(503, 'unavailable')
+    }
     if (req.url === '/' && req.method === 'GET') return res.end('{"service":"MyTree"}')
+    // Link unfurlers have no Origin. Only a public view, never an owner RPC.
+    const invite = /^\/a\/([A-Fa-f0-9]{12})(\.png)?(?:\?(.{1,2048}))?$/.exec(req.url)
+    if (invite) {
+      // Discard social tracking parameters before looking up or linking the tree.
+      if (invite[3] && !invite[3].split('&').every(pair =>
+        /^(fbclid|igsh|igshid|utm_[a-z_]+)=[\w.%=+-]+$/.test(pair))) return fail(404, 'missing')
+      if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405)
+      const payload = { code: invite[1].toUpperCase() }
+      if (!accept(req.socket.remoteAddress, { operation: 'view', payload })) return fail(429, 'rate')
+      try {
+        const tree = await rpc('view', payload)
+        return await preview(req, res, payload.code, tree, !!invite[2], !!allowedOrigin)
+      } catch (error) { return failRpc(error) }
+    }
     const check = req.url === '/ready' && req.method === 'GET'
     if (!check && req.url !== endpoint) return fail(404, 'missing')
     if (!check && req.method !== 'POST' && req.method !== 'OPTIONS') return fail(405)
@@ -84,13 +107,7 @@ export function handler(rpc, allowedOrigin, ready = async () => false) {
 
     try {
       res.end(JSON.stringify(await rpc(body.operation, body.payload)))
-    } catch (error) {
-      // Only application errors may leave the server. Never log note contents or keys.
-      const status = statuses.get(error.message)
-      if (status) return fail(status, error.message)
-      if (error.code === '22P02') return fail(400)
-      console.error('MyTree database request failed')
-      return fail(503, 'unavailable')
-    }
+    } catch (error) { return failRpc(error) }
   }
 }
+

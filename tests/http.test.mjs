@@ -116,6 +116,17 @@ test('the account and note formats are separate and only expected JWE fields are
   assert.equal(requests.length, before)
 })
 
+test('only notes can carry an integer ornament code from 0 to 26', async () => {
+  for (const [ornament,status] of [[0,200],[26,200],[-1,400],[27,400],[0.2,400],['1',400],[null,400]]) {
+    const decorated = await new CompactEncrypt(new Uint8Array(80))
+      .setProtectedHeader({ alg: 'ECDH-ES', enc: 'A256GCM', ornament }).encrypt(publicKey)
+    assert.equal((await post({ operation: 'send', payload: { ...send, envelope: decorated } })).status, status)
+  }
+  const tagged = await new CompactEncrypt(new Uint8Array(100))
+    .setProtectedHeader({ alg: 'dir', enc: 'A256GCM', ornament: 1 }).encrypt(new Uint8Array(32))
+  assert.equal((await post({ operation: 'create', payload: { ...create, handle: 'leo', proof, wrapped: tagged } })).status, 400)
+})
+
 test('known application errors are kept and database diagnostics are private', async () => {
   const locked = await post({ operation: 'read', payload: { ...owner, id: crypto.randomUUID() } })
   assert.equal(locked.status, 403)
@@ -148,3 +159,4 @@ test('PostgreSQL always verifies TLS, independent of DSN options', async () => {
     assert.throws(() => poolOptions(value), /DATABASE_URL/)
   }
 })
+
