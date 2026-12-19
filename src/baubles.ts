@@ -4,7 +4,12 @@ import type { Ornament } from './api'
 const tau = 2 * Math.PI
 const colors = { ruby: 0xe51335, gold: 0xf6a328, ice: 0x37b5f6, rose: 0xf453a6 }
 const brass = new MeshStandardMaterial({ color: 0xffdc86, metalness: .74, roughness: .25 })
-const lacquer = new Map<Ornament['color'], MeshStandardMaterial>()
+const lacquer = new Map<string, MeshStandardMaterial>()
+const finishes = [
+  { metalness: .38, roughness: .17 },
+  { metalness: .25, roughness: .42 },
+  { metalness: .035, roughness: .88 },
+]
 const designs = new Map<number, [BufferGeometry, BufferGeometry]>()
 
 // All the relief, cap and hanging wire share a single indexed mesh.
@@ -49,7 +54,18 @@ class Surface {
     }
   }
 
-  build() {
+  get offset() { return this.positions.length }
+
+  build(shape: number, start = 0) {
+    // Warp the enamel and the embossed gold together. Leave the cap, hook
+    // and suspension point untouched so every silhouette fits the same tree.
+    if (shape) for (let i=start; i<this.positions.length; i+=3) {
+      const y = this.positions[i+1]
+      const width = shape === 1 ? .74 : .79 - .36*y
+      this.positions[i] *= width
+      this.positions[i+1] = shape === 1 ? y*1.12-.10 : y*1.2-.10
+      this.positions[i+2] *= width
+    }
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
     geometry.setIndex(this.faces)
@@ -104,10 +120,11 @@ function snowflakes(metal: Surface) {
   for (const sign of [-1,1]) metal.wire(circle(48, a => sphere(a,sign*.48,1.01)), .015, true)
 }
 
-function design(style: number): [BufferGeometry, BufferGeometry] {
+function design(shape: number, style: number): [BufferGeometry, BufferGeometry] {
   const shell = new Surface()
   const metal = new Surface()
   hanger(metal)
+  const relief = metal.offset
   const twist = style === 1
   const rows = 24
   shell.rings(rows+1, 48, (angle,j) => {
@@ -137,20 +154,25 @@ function design(style: number): [BufferGeometry, BufferGeometry] {
       metal.rings(5, 8, (a,j) => sphere(a, (j/4-.5)*Math.PI, .072).add(bead))
     }
   }
-  return [shell.build(), metal.build()]
+  return [shell.build(shape), metal.build(shape, relief)]
 }
 
 // Units are sphere radii. Branch attachment is at (0, 1.9, 0).
-export function makeBauble(color: Ornament['color'], variant: number): Group {
-  const style = Math.abs(Math.trunc(variant)) % 3
-  const meshes = designs.get(style) ?? design(style)
-  designs.set(style, meshes)
-  const enamel = lacquer.get(color) ?? new MeshStandardMaterial({
-    color: colors[color], metalness: .38, roughness: .17,
+export function makeBauble(color: Ornament['color'], variant: number, ornament?: number): Group {
+  const code = ornament !== undefined && Number.isInteger(ornament) && ornament >= 0 && ornament < 27
+    ? ornament : (Math.abs(Math.trunc(variant)) % 3) * 3
+  const profile = code % 9
+  const finish = Math.floor(code / 9)
+  const meshes = designs.get(profile) ?? design(profile % 3, Math.floor(profile / 3))
+  designs.set(profile, meshes)
+  const key = color + finish
+  const enamel = lacquer.get(key) ?? new MeshStandardMaterial({
+    color: colors[color], ...finishes[finish],
     emissive: colors[color], emissiveIntensity: .065,
   })
-  lacquer.set(color, enamel)
-  const ornament = new Group()
-  ornament.add(new Mesh(meshes[0], enamel), new Mesh(meshes[1], brass))
-  return ornament
+  lacquer.set(key, enamel)
+  const group = new Group()
+  group.add(new Mesh(meshes[0], enamel), new Mesh(meshes[1], brass))
+  return group
 }
+

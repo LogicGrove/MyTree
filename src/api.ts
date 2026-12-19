@@ -1,7 +1,7 @@
-import { credentials, makeKeys, openNote, publicPattern, sealNote, unwrap, wrap } from './vault'
+import { credentials, makeKeys, openNote, publicPattern, sealNote, unwrap, validOrnament, wrap } from './vault'
 
 export type Access = { code: string; key?: string; d?: string }
-export type Ornament = { id: string; color: 'ruby' | 'gold' | 'ice' | 'rose' }
+export type Ornament = { id: string; color: 'ruby' | 'gold' | 'ice' | 'rose'; ornament?: number }
 export type Tree = { publicKey?: string; design: number; name: string; opensAt: string; zone: string; open: boolean; items: Ornament[] }
 export type Note = { author: string; message: string }
 
@@ -82,10 +82,11 @@ export const api = {
       !data.items.every(item => /^[a-f0-9-]{36}$/.test(item.id) && ['ruby','gold','ice','rose'].includes(item.color))) {
       throw new Error('No se pudo cargar el árbol.')
     }
+    for (const item of data.items) if (!validOrnament(item.ornament)) delete item.ornament
     return data
   },
-  async send(code: string, note: Note, color: string, publicKey: string) {
-    const envelope = await sealNote(publicKey, code, color, note)
+  async send(code: string, note: Note, color: string, publicKey: string, ornament?: number) {
+    const envelope = await sealNote(publicKey, code, color, note, ornament)
     return rpc('send', { code, color, envelope })
   },
   async read({ code, key, d }: Access, {id,color}: Ornament, publicKey: string) {
@@ -95,3 +96,4 @@ export const api = {
   remove: ({code,key}: Access, id: string) => rpc('remove', { code, key, id }),
   delete: ({code,key}: Access) => rpc('delete', { code, key }),
 }
+

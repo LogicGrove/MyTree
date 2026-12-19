@@ -29,10 +29,16 @@ function validNote(note: Note) {
     typeof note.message === 'string' && note.message.trim() && note.message.length <= 600
 }
 
-export async function sealNote(publicKey: string, code: string, color: string, note: Note) {
+export const validOrnament = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 26
+
+export async function sealNote(publicKey: string, code: string, color: string, note: Note, ornament?: number) {
   if (!validNote(note)) throw new Error('Escribe tu nombre y un mensaje.')
+  if (ornament !== undefined && !validOrnament(ornament)) throw new Error('Adorno no válido.')
   const bytes = json({ code, color, author: note.author.trim(), message: note.message.trim() })
-  return new CompactEncrypt(bytes).setProtectedHeader({ alg: 'ECDH-ES', enc: 'A256GCM' })
+  // Only the visual preset is public. The recipient authenticates the
+  // protected header along with the ciphertext when opening the note.
+  return new CompactEncrypt(bytes).setProtectedHeader({ alg: 'ECDH-ES', enc: 'A256GCM', ornament })
     .encrypt(recipient(publicKey))
 }
 
@@ -72,3 +78,4 @@ export async function unwrap(wrapped: string, wrappingKey: Uint8Array): Promise<
   if (!validSecrets(key,d)) throw new Error('No se pudo abrir la cuenta.')
   return { key, d }
 }
+

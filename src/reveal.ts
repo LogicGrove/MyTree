@@ -1,3 +1,4 @@
+import { ornamentArt } from './ornaments'
 import type { Ornament } from './api'
 
 type Modal = (title: string, html: string) => AbortSignal
@@ -69,7 +70,7 @@ export function reveal(item: Ornament, modal: Modal, read: Read) {
   const signal = modal('Agita el móvil', `
     <div class="unwrap">
       <div class="step">1 de 2 · Movimiento</div>
-      <div class="orbit ${item.color}" aria-hidden="true"><span class="bauble"></span></div>
+      <div class="orbit ${item.color}" aria-hidden="true">${item.ornament == null ? '<span class="bauble"></span>' : ornamentArt(item.color,item.ornament,'reveal')}</div>
       <div class="meter">
         <progress max="100" value="0" aria-label="Apertura"></progress>
         <span id="percent" aria-hidden="true">0 %</span>
@@ -155,3 +156,4 @@ export function reveal(item: Ornament, modal: Modal, read: Read) {
   }
   void listen()
 }
+

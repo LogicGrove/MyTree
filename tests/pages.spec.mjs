@@ -58,9 +58,10 @@ test('Pages starts empty and saves a personal test with a two-step reveal withou
     await expect(page.getByText('0 mensajes')).toBeVisible()
     await expect(page.locator('#links')).toHaveCount(0)
     await page.locator('#send').click()
-    await page.getByLabel('Tu mensaje').fill('Mi nota <b>sin etiquetas</b>')
     await page.getByLabel('Azul', { exact: true }).check()
-    await page.locator('form button').click()
+    await page.getByRole('button',{name:'Escribir mensaje'}).click()
+    await page.getByLabel('Tu mensaje',{exact:true}).fill('Mi nota <b>sin etiquetas</b>')
+    await page.getByRole('button',{name:'Colgar en el árbol'}).click()
     await page.reload()
     await expect(page.locator('.tree')).toHaveAttribute('data-design', design)
     await expect(page.locator('button.ornament.ice')).toHaveCount(1)
@@ -82,7 +83,7 @@ test('Pages starts empty and saves a personal test with a two-step reveal withou
   })
 })
 
-test('Pages calls the configured HTTPS API and keeps both links under /MyTree/', async ({ page }) => {
+test('Pages shares the public preview and keeps the private key under /MyTree/', async ({ page }) => {
   await withBuild('https://mytree.example.org', async home => {
     const calls = []
     const access = { code: 'ABCDEF123456' }
@@ -103,7 +104,7 @@ test('Pages calls the configured HTTPS API and keeps both links under /MyTree/',
     await page.locator('#create').click({ timeout: 10000 })
     await page.getByLabel('Tu nombre').fill('Luz')
     await page.getByRole('button', { name: 'Crear árbol', exact: true }).click()
-    await expect(page.locator('#invite')).toHaveValue(home + '#a/' + access.code)
+    await expect(page.locator('#invite')).toHaveValue('https://mytree.example.org/a/' + access.code)
     expect((await page.locator('#private').inputValue()).startsWith(home + '#mi/' + access.code + '/' + input.key + '.')).toBe(true)
     await expect(page.locator('h1')).toContainText('Luz')
     expect(calls).toEqual(['create', 'view'])
@@ -207,16 +208,24 @@ test('dragging a ball rotates the tree, pinch zooms, and pagination brings the n
   })
 })
 
-test('immersive zoom returns to the editor and snow respects reduced motion', async ({ page }) => {
+test('immersive zoom returns to the editor and panorama respects reduced motion', async ({ page }) => {
   await withBuild('', async url => {
     await page.setViewportSize({width:360,height:660})
     await page.goto(url)
     const canvas=page.locator('.tree canvas')
     await expect(canvas).toBeVisible()
-    const snow=page.locator('.snowfall.near')
-    await expect(snow).toHaveCSS('animation-name','snow-drift')
-    const before=await snow.evaluate(el=>getComputedStyle(el).transform)
-    await expect.poll(()=>snow.evaluate(el=>getComputedStyle(el).transform)).not.toBe(before)
+    const room=page.locator('.room')
+    await expect(room.locator('canvas')).toBeVisible()
+    // Isolate the wallpaper from the foreground to compare the actual projection.
+    await page.addStyleTag({content:'header, main { visibility:hidden }'})
+    const position=()=>room.screenshot()
+    await page.evaluate(()=>document.fonts.ready)
+    await room.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)))
+    const start=await position()
+    const turn=()=>canvas.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'})))
+    await turn()
+    await expect.poll(async()=>start.equals(await position())).toBe(false)
+    await page.addStyleTag({content:'header, main { visibility:visible }'})
 
     await page.getByRole('button',{name:'Acercar'}).click()
     await expect(page.locator('.panel')).toBeHidden()
@@ -243,8 +252,12 @@ test('immersive zoom returns to the editor and snow respects reduced motion', as
     await expect(page.locator('.panel')).toBeVisible()
 
     await page.emulateMedia({reducedMotion:'reduce'})
-    await expect(snow).toBeHidden()
-    await expect(page.locator('.stars')).toHaveCSS('animation-name','none')
+    await page.addStyleTag({content:'header, main { visibility:hidden }'})
+    const still=await position()
+    await turn()
+    await expect(canvas).not.toHaveAttribute('data-azimuth','0')
+    expect(still.equals(await position())).toBe(true)
+
   })
 })
 
@@ -260,3 +273,4 @@ test('unavailable database leaves the local trial usable and hides account actio
     await expect(page.getByLabel('Tu nombre')).toBeVisible()
   })
 })
+

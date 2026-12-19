@@ -9,7 +9,7 @@ const tier = (i: number) => 1.08 + i*.395
 const hooks = [[8,0],[5,7],[4,1],[2,0],[0,8],[1,2],[7,4],[5,3],[3,6],[1,4],[0,6],[3,4]]
 const phases = [-.12,-.06,.04,.18,.12,-.04,.22,-.1,0,.4,0,.3]
 
-export function makeFir() {
+export function makeFir(compact = false) {
   const group = new T.Group()
   const anchors: T.Vector3[] = []
   let seed = 431
@@ -29,7 +29,7 @@ export function makeFir() {
   // Batch individual, tapered needles into a single draw. Darker roots and
   // brighter new growth approximate the light lost inside the crown.
   // Write into typed buffers directly. Keep only the used range on the GPU.
-  let positions = new Float32Array(160000*9)
+  let positions = new Float32Array((compact ? 80000 : 160000)*9)
   let colors = new Float32Array(positions.length)
   let cursor = 0
   const p = new T.Vector3(), side = new T.Vector3(), tip = new T.Vector3()
@@ -44,7 +44,7 @@ export function makeFir() {
     axis.normalize()
     const u = new T.Vector3(-axis.z,0,axis.x).normalize()
     const v = axis.clone().cross(u)
-    const count = Math.ceil(96*length)
+    const count = Math.ceil((compact ? 47 : 96)*length)
     if (cursor+count*9>positions.length) {
       positions = grow(positions)
       colors = grow(colors)
@@ -56,7 +56,7 @@ export function makeFir() {
       const c = Math.cos(a), s = Math.sin(a)
       const reach = size*(.72+.55*rand())*(1-.35*t*t*t)
       const bias = .37 + .37*rand() + t*t*.32
-      const half = .0098*(.7+rand()*.65)
+      const half = (compact ? .016 : .0098)*(.7+rand()*.65)
       p.copy(start).lerp(end,t)
       side.copy(u).multiplyScalar(-s).addScaledVector(v,c).multiplyScalar(half)
       tip.copy(p).addScaledVector(axis,bias*reach)

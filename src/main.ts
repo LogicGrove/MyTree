@@ -3,7 +3,9 @@ import '@fontsource-variable/fraunces/wght-italic.css'
 import '@fontsource-variable/nunito-sans'
 import './style.css'
 import { api, ready, configured, local, type Ornament, type Access, type Tree } from './api'
-import { topperIcon, landscape, pageSize } from './art'
+import { ornamentArt } from './ornaments'
+import { setupRoom } from './room'
+import { topperIcon, pageSize } from './art'
 import { showTreeModel, previewBauble, leaveViewer } from './viewer'
 import { validSecrets } from './vault'
 import { saved, trial } from './trial'
@@ -40,7 +42,7 @@ const link = (fragment: string) => {
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Inténtalo de nuevo.'
 
-$('#landscape').innerHTML = landscape()
+setupRoom($('#landscape'))
 setupGlass()
 const updateLights = setupLights($<HTMLButtonElement>('#lights'))
 $('.close').onclick = () => dialog.close()
@@ -75,21 +77,24 @@ function modal(title: string, html: string) {
   content.innerHTML = `<h2 id="modal-title"></h2>${html}`
   $('#modal-title').textContent = title
   if (!dialog.open) dialog.showModal()
-  content.querySelector<HTMLElement>('input:not([readonly]), textarea, button')?.focus()
+  dialog.scrollTop = 0
+  content.querySelector<HTMLElement>('input:not([readonly]):not([type=radio]), textarea, input[type=radio]:checked, button')?.focus({preventScroll:true})
   return activeModal.signal
 }
 
 function form(title: string, html: string, submit: string, run: (data: FormData) => Promise<() => void>) {
-  const signal = modal(title, `<form>${html}<button class="primary">${submit}</button></form>`)
+  const signal = modal(title, `<form>${html}<button class="primary" type="submit">${submit}</button></form>`)
   const form = $<HTMLFormElement>('form')
   form.onsubmit = async e => {
     e.preventDefault()
     const current = revision
     const hash = location.hash
     const active = () => !signal.aborted && dialog.open && current === revision && hash === location.hash
-    const button = form.querySelector('button')!
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!
     if (button.disabled) return
     button.disabled = true
+    const edit = form.querySelector<HTMLButtonElement>('#edit-ball')
+    if (edit) edit.disabled = true
     $('[role=alert]').textContent = ''
     try {
       const onSuccess = await run(new FormData(form))
@@ -98,6 +103,7 @@ function form(title: string, html: string, submit: string, run: (data: FormData)
       if (active()) $('[role=alert]').textContent = errorText(error)
     } finally {
       button.disabled = false
+      if (edit) edit.disabled = false
     }
   }
 }
@@ -208,6 +214,10 @@ $('#join').onclick = () => form('Visita un árbol',
     let fragment = value.replace(/^#/, '')
     if (/^https?:/i.test(value)) {
       const pasted = new URL(value)
+      const preview = /^\/a\/([A-Fa-f0-9]{12})$/.exec(pasted.pathname)
+      if (pasted.origin === (import.meta.env.VITE_API_URL || location.origin) && preview && !pasted.hash) {
+        return () => { location.hash = 'a/' + preview[1].toUpperCase() }
+      }
       const canonical = (path: string) => path.replace(/index\.html$/, '')
       if (pasted.origin !== location.origin || canonical(pasted.pathname) !== canonical(location.pathname)) {
         throw new Error('Pega un enlace de esta página de MyTree.')
@@ -242,7 +252,7 @@ function links(access: Access, data: Pick<Tree,'name'|'design'|'items'>) {
   }
   for (const [id, fragment] of [['invite', `a/${access.code}`], ['private', privatePath(access)]]) {
     const input = $<HTMLInputElement>(`#${id}`)
-    input.value = link(fragment)
+    input.value = id === 'invite' ? (import.meta.env.VITE_API_URL || location.origin) + '/' + fragment : link(fragment)
     input.onclick = () => input.select()
     const copy = $(`#copy-${id}`)
     copy.onclick = async () => {
@@ -260,7 +270,7 @@ function links(access: Access, data: Pick<Tree,'name'|'design'|'items'>) {
   share.onclick = async () => {
     try {
       if (!navigator.share) { $('#copy-invite').click(); return }
-      await navigator.share({title:'MyTree',text:'¿Me dejas un mensaje para Navidad en mi árbol de '+data.name+'?',url:$<HTMLInputElement>('#invite').value})
+      await navigator.share({title:'MyTree',text:'¿Me dejas un mensaje para Navidad en el árbol de '+data.name+'?',url:$<HTMLInputElement>('#invite').value})
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) $('#copy-invite').click()
     }
@@ -271,8 +281,7 @@ function links(access: Access, data: Pick<Tree,'name'|'design'|'items'>) {
   }
   const story = $<HTMLButtonElement>('#share-story')
   const download = $<HTMLButtonElement>('#download-story')
-  const invite = $<HTMLInputElement>('#invite').value
-  void storyFile(data, invite).then(file => {
+  void storyFile(data, access.code).then(file => {
     story.disabled = download.disabled = false
     story.textContent = 'Compartir historia personalizada'
     download.onclick = () => downloadStory(file)
@@ -290,27 +299,75 @@ function links(access: Access, data: Pick<Tree,'name'|'design'|'items'>) {
     })
 }
 
-function write(code: string, author?: string, publicKey?: string) {
+const createLink = '<a class="secondary make-tree" href="#">Crear mi árbol</a>'
+const shades = { ruby: 'Rojo', gold: 'Dorado', ice: 'Azul', rose: 'Rosa' }
+const choices = [
+  ['Forma', 'Redonda', 'Alargada', 'Gota'],
+  ['Dibujo', 'Copos', 'Espiral', 'Ondas'],
+  ['Reflejos', 'Brillante', 'Satinado', 'Mate'],
+]
+
+function write(code: string, author = '', publicKey?: string) {
   const testing = code === 'prueba'
-  const shades = { ruby: 'Rojo', gold: 'Dorado', ice: 'Azul', rose: 'Rosa' }
-  form(testing ? 'Añade una nota' : 'Deja un mensaje', `${nameField}
-    <label>Tu mensaje<textarea name="message" rows="4" required maxlength="600" placeholder="Esta Navidad te deseo…"></textarea></label>
-    <fieldset><legend>Elige tu bola</legend>${Object.entries(shades).map(([color,label]) =>
-      `<label class="shade ${color}"><input type="radio" name="color" aria-label="${label}" value="${color}" ${color === 'ruby' ? 'checked' : ''}><span></span></label>`).join('')}</fieldset>`,
-  'Colgar en el árbol', async data => {
-    const note = { author: String(data.get('person')), message: String(data.get('message')) }
-    const color = data.get('color') as Ornament['color']
-    if (testing) trial.send(note, color)
-    else await api.send(code, note, color, publicKey!)
-    return () => {
-      page = Infinity
-      void render()
-      if (testing) return dialog.close()
-      modal('¡Mensaje colgado!', '<p>La nota está cifrada. Quien creó este árbol podrá abrirla a partir de Navidad.</p><button class="primary" id="done">Ver árbol</button>')
-      $('#done').onclick = () => dialog.close()
+  let message = ''
+  let color: Ornament['color'] = 'ruby'
+  let ornament = 0
+
+  function customize() {
+    const controls = choices.map(([label, ...options], group) =>
+      `<fieldset class="segments"><legend>${label}</legend><div>${options.map((name,i) =>
+        `<label><input type="radio" name="detail-${group}" value="${i}" ${Math.floor(ornament/(3**group))%3===i?'checked':''}><span>${name}</span></label>`
+      ).join('')}</div></fieldset>`).join('')
+    modal('Personaliza tu bola', `
+      <div id="sample" aria-hidden="true"></div>
+      <fieldset class="colors"><legend>Color</legend>${Object.entries(shades).map(([value,label]) =>
+        `<label class="shade ${value}"><input type="radio" name="color" aria-label="${label}" value="${value}" ${color===value?'checked':''}><span></span></label>`).join('')}</fieldset>
+      ${controls}
+      <button class="primary" id="compose">Escribir mensaje ${icon('arrow')}</button>`)
+    const sample = $('#sample')
+    const paint = () => {
+      color = $<HTMLInputElement>('#content input[name=color]:checked').value as Ornament['color']
+      ornament = choices.reduce((sum,_,i) =>
+        sum + Number($<HTMLInputElement>(`input[name=detail-${i}]:checked`).value) * 3**i, 0)
+      sample.innerHTML = ornamentArt(color,ornament,'sample')
     }
-  })
-  if (author) $<HTMLInputElement>('input[name=person]').value = author
+    content.addEventListener('change',paint,{signal:activeModal.signal})
+    paint()
+    $('#compose').onclick = compose
+  }
+
+  function compose() {
+    form(testing ? 'Añade una nota' : 'Escribe tu mensaje', `
+      <div class="chosen">${ornamentArt(color,ornament,'chosen')}<button type="button" class="secondary" id="edit-ball">Editar bola</button></div>
+      ${nameField}
+      <label>Tu mensaje<textarea name="message" rows="4" required maxlength="600" placeholder="Esta Navidad te deseo…"></textarea></label>`,
+    'Colgar en el árbol', async data => {
+      const note = { author: String(data.get('person')), message: String(data.get('message')) }
+      if (testing) trial.send(note, color, ornament)
+      else await api.send(code, note, color, publicKey!, ornament)
+      return () => {
+        page = Infinity
+        void render()
+        if (testing) return dialog.close()
+        modal('¡Mensaje colgado!', `<p>Tu nota está cifrada. Solo quien creó este árbol podrá abrirla a partir de Navidad.</p>
+          <button class="primary" id="done">Ver árbol</button>${createLink}`)
+        $('#done').onclick = () => dialog.close()
+      }
+    })
+    const person = $<HTMLInputElement>('input[name=person]')
+    const note = $<HTMLTextAreaElement>('textarea')
+    person.value = author
+    note.value = message
+    $('#edit-ball').onclick = () => {
+      author = person.value
+      message = note.value
+      customize()
+    }
+    if (!testing) content.insertAdjacentHTML('beforeend',createLink)
+    if (author) note.focus()
+    else person.focus()
+  }
+  customize()
 }
 
 function showTree(access: Access, data: Tree) {
@@ -319,6 +376,7 @@ function showTree(access: Access, data: Tree) {
   const count = data.items.length
   const testing = access.code === 'prueba'
   const owner = testing || Boolean(access.key)
+  document.body.classList.toggle('guest', !owner)
   // Christmas midnight always falls in the same year in UTC, even on older time zone databases.
   const year = new Date(data.opensAt).getUTCFullYear()
   const date = `25 de diciembre de ${year} · 00:00 (${data.zone})`
@@ -366,13 +424,19 @@ function showTree(access: Access, data: Tree) {
       previewBauble(i, activeModal.signal)
     }
   })
-  actions.innerHTML = (last ? `<nav><button aria-label="Anterior" ${!page ? 'disabled' : ''}>‹</button>${page+1} / ${last+1}<button aria-label="Siguiente" ${page === last ? 'disabled' : ''}>›</button></nav>` : '') +
+  actions.innerHTML = (last && owner ? `<nav><button aria-label="Anterior" ${!page ? 'disabled' : ''}>‹</button>${page+1} / ${last+1}<button aria-label="Siguiente" ${page === last ? 'disabled' : ''}>›</button></nav>` : '') +
     (testing ? `<button id="send" class="primary">${icon('mail')} Añadir nota</button>
     <a class="secondary" href="#">Editar diseño</a><button class="danger" id="delete">Borrar prueba</button>` :
     owner ? `<button id="links" class="primary">${icon('share')} Compartir mi árbol</button>
     <button id="update" class="glass">${icon('refresh')} Actualizar</button>` :
-    `<button id="send" class="primary">${icon('mail')} Dejar un mensaje</button>`)
-  if (last) {
+    `<button id="send" class="primary">${icon('mail')} Enviar mensaje</button>${createLink}`)
+  if (last && !owner) {
+    $('.count').insertAdjacentHTML('beforeend', `<select aria-label="Grupo de bolas">${Array.from({length:last+1}, (_,i) =>
+      `<option value="${i}" ${page===i?'selected':''}>Bolas ${i*pageSize+1}–${Math.min(count,(i+1)*pageSize)}</option>`).join('')}</select>`)
+    const select = $<HTMLSelectElement>('.count select')
+    select.onchange = () => { page = Number(select.value); showTree(access,data) }
+  }
+  if (last && owner) {
     $('nav button').onclick = () => { page--; showTree(access, data) }
     $('nav button:last-child').onclick = () => { page++; showTree(access, data) }
   }
@@ -393,6 +457,7 @@ async function render() {
   const current = ++revision
   const path = location.hash.slice(1)
   document.body.classList.toggle('editing', !path)
+  document.body.classList.toggle('guest', /^a\/[A-Fa-f0-9]{12}$/.test(path))
   if (path !== 'cuenta') session = undefined
   const signIn = path === 'cuenta' && !session
   if (!path || signIn) {
@@ -413,7 +478,7 @@ async function render() {
   intro.innerHTML = '<p role="status">Buscando tu árbol…</p>'
   try {
     if (path === 'prueba') return showTree({ code: 'prueba' }, trial.view())
-    showTreeModel(scene, [], false)
+    if (!scene.hasChildNodes()) showTreeModel(scene, [], false)
     if (!access) throw new Error('Enlace no válido')
     if (!configured) throw new Error('Las invitaciones aún no están disponibles.')
     const data = await api.view(access)
@@ -424,6 +489,7 @@ async function render() {
     }
   } catch (error) {
     if (current !== revision) return
+    document.body.classList.remove('guest')
     showTreeModel(scene, [], false)
     intro.innerHTML = '<h1 class="error"></h1>'
     $('h1').textContent = errorText(error)

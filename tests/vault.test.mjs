@@ -59,6 +59,25 @@ test('notes are bound to the recipient, tree and ornament color and checked for 
   await assert.rejects(openNote(owner.publicKey, owner.d, code, color, damaged(envelope)))
 })
 
+test('public ornament codes preserve private notes and are authenticated when opened', async () => {
+  const { publicKey, d } = await makeKeys()
+  const legacy = await sealNote(publicKey, code, color, note)
+  assert.equal('ornament' in decodeProtectedHeader(legacy), false)
+  for (const ornament of [0, 26]) {
+    const sealed = await sealNote(publicKey, code, color, note, ornament)
+    const header = decodeProtectedHeader(sealed)
+    assert.equal(header.ornament, ornament)
+    assert.deepEqual(Object.keys(header).sort(), ['alg', 'enc', 'epk', 'ornament'])
+    assert.deepEqual(await openNote(publicKey, d, code, color, sealed), note)
+    const parts = sealed.split('.')
+    parts[0] = base64url.encode(JSON.stringify({ ...header, ornament: 1 }))
+    await assert.rejects(openNote(publicKey, d, code, color, parts.join('.')))
+  }
+  for (const invalid of [-1, 27, 0.1, null, '1']) {
+    await assert.rejects(sealNote(publicKey, code, color, note, invalid))
+  }
+})
+
 test('invalid input is rejected before encryption', async () => {
   const { publicKey } = await makeKeys()
   for (const fields of [{ author: ' ' }, { author: 'x'.repeat(33) }, { message: ' ' }, { message: 'x'.repeat(601) }]) {
@@ -69,3 +88,4 @@ test('invalid input is rejected before encryption', async () => {
   await assert.rejects(credentials('alba_11', 'x'.repeat(11)))
   await assert.rejects(credentials('alba_11', 'x'.repeat(129)))
 })
+

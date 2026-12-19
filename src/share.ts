@@ -3,7 +3,7 @@ import type { Tree } from './api'
 type Design = Pick<Tree, 'name' | 'design' | 'items'>
 const palettes = [['#0c5147','#31bc91','#b4ffe1'],['#33245d','#9e69d4','#e9c9ff'],['#184367','#4fa7e5','#d1f6ff'],['#682c56','#e075a1','#ffe0e8']]
 const lamps = [['#ffd682'],['#bdeeff'],['#ff7ab6','#73dfff','#ffdb77']]
-export function storyFile(tree: Design, invite: string): Promise<File> {
+export function storyFile(tree: Design, code: string): Promise<File> {
   const c = document.createElement('canvas')
   c.width=1080; c.height=1920
   const x = c.getContext('2d')!
@@ -56,7 +56,7 @@ export function storyFile(tree: Design, invite: string): Promise<File> {
   x.fillStyle='#ffe2a1';x.font='600 45px Georgia, serif';x.fillText('Déjame un deseo',540,1575)
   x.fillStyle='#fff';x.font='36px sans-serif';x.fillText('para abrirlo en Navidad',540,1635)
   x.fillStyle='#fff';x.font='26px sans-serif';x.fillText('Abre el enlace de mi historia o usa el código:',540,1730)
-  x.font='bold 43px monospace';x.fillText(invite.split('#a/')[1]||'',540,1800)
+  x.font='bold 43px monospace';x.fillText(code,540,1800)
   x.fillStyle='#e3d4c6';x.font='25px sans-serif';x.fillText('logicgrove.github.io/MyTree/',540,1853)
   return new Promise((resolve,reject)=>c.toBlob(blob=>blob?resolve(new File([blob],'MyTree-historia.png',{type:'image/png'})):reject(new Error('No se pudo crear la imagen.')),'image/png'))
 }

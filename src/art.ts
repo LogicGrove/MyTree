@@ -1,3 +1,4 @@
+import { ornamentArt } from './ornaments'
 import type { Ornament } from './api'
 
 const spots = [
@@ -14,37 +15,6 @@ export const topperIcon = (index: number) =>
   `<svg viewBox="-54 -54 108 108"><path d="${tips[index]}"/></svg>`
 
 const spark = 'M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12'
-export function landscape() {
-  let seed = 41
-  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
-  const sky = Array.from({ length: 170 }, (_, i) =>
-    `<i class="${i % 13 ? '' : 'spark'}" style="left:${rand()*100}%;top:${rand()*97}%;opacity:${rand()*.65+.3};--s:${(rand()*2+1).toFixed(1)}px"></i>`)
-  const forest = (y: number, scale: number, color: string) =>
-    `<g fill="${color}">${Array.from({ length: 88 }, (_, i) => {
-      const x = i * 19
-      const height = y + Math.sin(x/220)*40 - Math.pow((x-800)/800,4)*92
-      return `<use href="#fir" transform="translate(${x} ${height}) scale(${scale*(.18+rand()*.8)})"/>`
-    }).join('')}</g>`
-  return `<div class="stars">${sky.join('')}</div>
-    <svg class="hills" viewBox="0 0 1600 550" preserveAspectRatio="none">
-      <defs>
-        <path id="fir" d="M0-172l-10 42 6-3-15 33 9-5-19 38 13-5-22 38 15-6-27 40 42-10v1100h16V-10L50 0 23-40l15 6-22-38 13 5-19-38 9 5-15-33 6 3z"/>
-        <linearGradient id="drift" x2="0" y2="1"><stop stop-color="#dfd5ff"/><stop offset="1" stop-color="#51477e"/></linearGradient>
-      </defs>
-      <path fill="#8e81b9" d="M0 54 210 184 329 140 408 170 615 64 690 105 743 94 930 185 1280 126 1480 153 1600 46V550H0Z"/>
-      <path fill="#7466a5" d="M0 147Q210 77 408 207T960 213T1600 130V550H0Z"/>
-      ${forest(302,.84,'#584d8b')}
-      ${forest(398,1.46,'#392f68')}
-      <path fill="url(#drift)" d="M0 332Q188 370 463 345T900 354T1600 307V550H0Z"/>
-      <path fill="#766ca3" d="M0 384Q191 340 805 430T1600 363V550H0Z"/>
-      <path fill="#332e60" d="M0 386Q280 489 777 475T1600 405V550H0Z"/>
-      <g fill="#211e47">
-        ${[[-10,535,3],[87,510,1.6],[146,533,1.08],[1490,485,1.4],[1575,521,2.52],[1610,530,3.8]].map(([x,y,s])=>`<use href="#fir" transform="translate(${x} ${y}) scale(${s})"/>`).join('')}
-      </g>
-    </svg>
-    <div class="snowfall far"></div><div class="snowfall near"></div>`
-}
-
 const palettes = [
   ['#cbfff5','#57efcf','#14a39e','#115574','#28255a'],
   ['#f7eaff','#cf9bff','#8d61e7','#553497','#2b1d5e'],
@@ -80,10 +50,13 @@ export function tree(items: Ornament[], interactive: boolean, design = 0) {
   const [a,b,c,d,e] = palettes[design%4]
   const tip = Math.floor(design/4)%3
   const lamps = lights[Math.floor(design/12)]
-  const ornaments = items.map(({color}, i) => {
+  const ornaments = items.map(({color,ornament}, i) => {
     const [x,y] = spots[i]
     const attr = `class="ornament ${color}" style="left:${x/5}%;top:${y/6}%" `
-    return interactive ? `<button ${attr}aria-label="Bola ${i+1}"><span></span></button>` : `<div ${attr}><span></span></div>`
+    const custom = Number.isInteger(ornament) && ornament! >= 0 && ornament! < 27
+    const face = custom ? ornamentArt(color,ornament!, 'ball'+i) : '<span></span>'
+    const detail = custom ? `data-ornament="${ornament}"` : ''
+    return interactive ? `<button ${attr}${detail} aria-label="Bola ${i+1}">${face}</button>` : `<div ${attr}${detail}>${face}</div>`
   })
   return `<div class="tree" data-design="${design}">
   <svg viewBox="0 0 500 600" aria-hidden="true">
@@ -115,3 +88,4 @@ export function tree(items: Ornament[], interactive: boolean, design = 0) {
     ${[[131,127],[326,49],[375,162],[71,260],[416,259],[26,383],[450,362],[164,36],[382,544]].map(([x,y])=>`<path fill="#fff6d8" transform="translate(${x} ${y})" d="${spark}"/>`).join('')}
   </svg>${ornaments.join('')}</div>`
 }
+

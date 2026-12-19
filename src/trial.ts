@@ -1,4 +1,5 @@
 import type { Note, Ornament, Tree } from './api'
+import { validOrnament } from './vault'
 
 // Trial data never uses a real tree code, key or network request.
 type Draft = { name: string; design: number; items: (Note & Ornament)[] }
@@ -11,6 +12,7 @@ export function saved(): Draft | null {
     const draft: Draft = JSON.parse(raw)
     if (typeof draft.name !== 'string' || !Array.isArray(draft.items) ||
         !draft.items.every(item => ['ruby','gold','ice','rose'].includes(item.color))) return null
+    for (const item of draft.items) if (!validOrnament(item.ornament)) delete item.ornament
     return draft
   } catch { return null }
 }
@@ -38,10 +40,11 @@ export const trial = {
   view(): Tree {
     return { ...current(), open: true, opensAt: '', zone: '' }
   },
-  send(note: Note, color: Ornament['color']) {
+  send(note: Note, color: Ornament['color'], ornament?: number) {
     if (!note.author.trim() || !note.message.trim()) throw new Error('Escribe tu nombre y un mensaje.')
+    if (ornament !== undefined && !validOrnament(ornament)) throw new Error('Adorno no válido.')
     const draft = current()
-    draft.items.push({ id: crypto.randomUUID(), ...note, color })
+    draft.items.push({ id: crypto.randomUUID(), ...note, color, ornament })
     save(draft)
   },
   read(id: string) {
@@ -55,3 +58,4 @@ export const trial = {
   },
   delete() { save(null) },
 }
+

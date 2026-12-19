@@ -1,3 +1,4 @@
+import { compact, flatOrbit, orbitRoom } from './room'
 import * as T from 'three'
 import { makeBauble } from './baubles'
 import { makeFir } from './fir'
@@ -10,14 +11,14 @@ const clamp = T.MathUtils.clamp
 const glyph = (path:string) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
 
 function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
-  const renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true})
+  const renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:!compact})
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.15
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(30,1,.1,80)
   studio(scene)
-  const fir = makeFir()
-  const decor = decorations()
+  const fir = makeFir(compact)
+  const decor = decorations(compact)
   const balls = new T.Group()
   scene.add(fir.group,decor.group,balls)
   canvas.tabIndex = 0
@@ -32,10 +33,8 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   const [out,center,closer,next,expand] = tools.querySelectorAll('button')
   let root: HTMLElement
   let markers: HTMLElement[] = []
-  let angle = 0, elevation = .115, zoom = 1, focus = 3.26
+  let angle = 0, elevation = .115, zoom = 1, focus = 3.00
   let expanded: 'none' | 'auto' | 'manual' = 'none'
-  const landscape = document.querySelector<HTMLElement>('#landscape')!
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let design = 0, index = 0, frame = 0
   let width = 0, height = 0
   const eye = new T.Vector3()
@@ -47,22 +46,19 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     width = canvas.clientWidth
     height = canvas.clientHeight
     if (!width || !height) return
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, 1340/Math.max(width,height))
+    const dpr = Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 2, (compact ? 850 : 1500)/Math.max(width,height))
     const w = Math.round(width*dpr), h = Math.round(height*dpr)
     if (canvas.width!==w || canvas.height!==h) renderer.setSize(w,h,false)
     camera.aspect = w/h
-    const distance = Math.max(3.55,2.66/camera.aspect)/Math.tan(pi/12)/zoom
+    const distance = Math.max(3.83,2.50/camera.aspect)/Math.tan(pi/12)/zoom
     camera.position.setFromSphericalCoords(distance,pi/2-elevation,angle)
     // Keep even the closest overhead view clear of the topper.
-    const target = T.MathUtils.lerp(focus,3.26,Math.sin(elevation)**2)
+    const target = T.MathUtils.lerp(focus,3.00,Math.sin(elevation)**2)
     camera.position.y += target
     camera.lookAt(0,target,0)
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
-    if (!reducedMotion.matches) {
-      // A slight, bounded shift gives the distant landscape depth as we orbit.
-      landscape.style.setProperty('--landscape-drift',`${Math.sin(angle)*9}px`)
-    }
+    orbitRoom(angle)
     canvas.dataset.elevation = String(Math.round(elevation*180/pi))
     canvas.dataset.azimuth = String(Math.round(angle*180/pi))
     canvas.dataset.zoom = zoom.toFixed(2)
@@ -106,6 +102,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     event.preventDefault()
     input.abort()
     root.classList.remove('spatial')
+    flatOrbit(root)
     markers.forEach((marker,i)=>{
       marker.hidden=false
       marker.style.cssText=marker.dataset.original!
@@ -116,6 +113,8 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   })
   canvas.addEventListener('webglcontextrestored',()=>{
     canvas.hidden=tools.hidden=false
+    root.classList.remove('flat')
+    root.onpointerdown=root.onpointermove=root.onlostpointercapture=null
     root.classList.add('spatial')
     gestures()
     draw()
@@ -124,7 +123,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     angle=0
     elevation=.115
     zoom=1
-    focus=3.26
+    focus=3.00
     index=0
     if (expanded==='auto') setExpanded('none')
     draw()
@@ -144,7 +143,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     const before = zoom
     zoom = clamp(zoom*ratio,1,2.6)
     if (zoom<1.015) zoom=1
-    focus = zoom===1 ? 3.26 : clamp(focus + y*7*(1/before-1/zoom),.8,5.75)
+    focus = zoom===1 ? 3.00 : clamp(focus + y*7*(1/before-1/zoom),.8,5.75)
     syncExpansion()
     draw()
   }
@@ -229,7 +228,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
           const box=canvas.getBoundingClientRect()
           magnify(other.distanceTo(previous)/length,.5-((previous.y+other.y)*.5-box.top)/box.height)
           if (zoom>1) {
-            const span = 2*Math.max(3.55,2.66/(box.width/box.height))/zoom
+            const span = 2*Math.max(3.83,2.50/(box.width/box.height))/zoom
             focus=clamp(focus+dy*.5*span/box.height,.8,5.75)
           }
         }
@@ -261,7 +260,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       }
       balls.clear()
       items.forEach((item,i)=>{
-        const ball=makeBauble(item.color,i)
+        const ball=makeBauble(item.color,i,item.ornament)
         const radius = .225
         ball.position.copy(fir.anchors[i])
         ball.position.y-=radius*1.9
@@ -281,6 +280,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       canvas.hidden=tools.hidden=!active
       root.classList.toggle('spatial',active)
       if (active) gestures()
+      else flatOrbit(root)
       lighting()
       if (frame) cancelAnimationFrame(frame)
       render()
@@ -343,15 +343,17 @@ export function showTreeModel(host:HTMLElement,items:Ornament[],interactive:bool
   try {
     if (viewer===undefined) {
       const canvas=document.createElement('canvas')
-      const context=canvas.getContext('webgl2',{alpha:true,antialias:true})
+      const context=canvas.getContext('webgl2',{alpha:true,antialias:!compact})
       viewer=context ? createViewer(canvas,context) : null
     }
-    viewer?.mount(root,items,Number(root.dataset.design),focusNew)
+    if (viewer) viewer.mount(root,items,Number(root.dataset.design),focusNew)
+    else flatOrbit(root)
   } catch (error) {
     console.warn('Se usará la ilustración del árbol.',error)
     viewer=null
     document.body.classList.remove('explore')
     host.innerHTML=tree(items,interactive,design)
+    flatOrbit(host.querySelector<HTMLElement>('.tree')!)
   }
 }
 

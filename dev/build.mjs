@@ -13,8 +13,9 @@ if (process.argv.includes('--pages')) {
   await copyFile('dist/index.html', 'index.html')
   const current = new Set(await readdir('dist/assets'))
   for (const file of await readdir('assets')) {
-    if (!current.has(file) && /-[\w-]{8}\.(js|css|woff2)$/.test(file)) {
+    if (!current.has(file) && /-[\w-]{8}\.(js|css|woff2|webp)$/.test(file)) {
       await unlink(`assets/${file}`)
     }
   }
 }
+
