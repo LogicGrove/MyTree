@@ -16,6 +16,8 @@ El editor y la prueba funcionan en GitHub Pages sin servidor. Los controles de i
 
 Crea un árbol de Navidad sin cuenta. Comparte **solo la invitación** (`#a/CÓDIGO`) o el código de 12 caracteres. Tus invitados eligen una bola y dejan un mensaje firmado. Nunca ven las notas de los demás.
 
+Puedes compartir la invitación desde el menú nativo del móvil si está disponible. En **Tengo un código** puedes pegar un código o cualquiera de los dos enlaces de MyTree.
+
 Guarda tu **enlace privado** (`#mi/CÓDIGO/CLAVE`): es la única forma de recuperar el acceso. Quien lo tenga puede eliminar el árbol y, desde Navidad, leer y borrar mensajes. Si ya tenías la página abierta, pulsa **Actualizar** para ver las nuevas bolas o comprobar el desbloqueo.
 
 El servidor permite leer desde las 00:00 del 25 de diciembre en la zona horaria del creador al crear el árbol. Si lo creas el 25, se abre ese día; desde el 26, los árboles nuevos esperan a la Navidad siguiente. Los ya abiertos siguen disponibles.

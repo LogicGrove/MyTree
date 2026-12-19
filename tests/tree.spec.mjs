@@ -26,6 +26,7 @@ test.afterAll(async () => {
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 test('two sessions: invite by link or code, send a sealed note and delete the tree', async ({ page, browser }) => {
+  test.setTimeout(45000)
   await page.goto('/')
   await expect(page.locator('.ornament')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Luna' }).check()
@@ -41,6 +42,11 @@ test('two sessions: invite by link or code, send a sealed note and delete the tr
   expect(invite).toMatch(/\/#a\/[A-F0-9]{12}$/)
   expect(privateLink).toContain(`#mi/${code}/`)
   expect(page.url()).toBe(privateLink)
+  await page.evaluate(() => { navigator.share = async data => { window.sharedInvite = data } })
+  await page.getByRole('button', { name:'Cerrar',exact:true }).click()
+  await page.getByRole('button', { name:'Mis enlaces',exact:true }).click()
+  await button(page, 'Compartir invitación').click()
+  expect(await page.evaluate(()=>window.sharedInvite.url)).toBe(invite)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await button(page, 'Copiar invitación').click()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(invite)
@@ -63,8 +69,12 @@ test('two sessions: invite by link or code, send a sealed note and delete the tr
   await expect(button(guest, 'Mis enlaces')).toHaveCount(0)
   await expect(guest.locator('body')).not.toContainText('Un abrazo')
 
-  await page.reload()
+  await page.goto(new URL('/', invite).href)
+  await button(page, 'Tengo un código').click()
+  await page.getByLabel('Código del árbol o enlace').fill(privateLink)
+  await button(page, 'Ver árbol').click()
   await expect(page.getByText('1 mensaje')).toBeVisible()
+  expect(page.url()).toBe(privateLink)
   await expect(button(page, 'Dejar un mensaje')).toHaveCount(0)
   await button(page, 'Bola 1').click()
   await expect(page.getByRole('dialog')).toContainText('25 de diciembre')

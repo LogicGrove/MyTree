@@ -29,7 +29,12 @@ const icons = {
 const icon = (name: keyof typeof icons) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[name]}"/></svg>`
 const nameField = '<label>Tu nombre<input name="person" required maxlength="32" autocomplete="given-name" placeholder="Ej. Nora"></label>'
-const link = (fragment: string) => new URL(`#${fragment}`, location.href).href
+const link = (fragment: string) => {
+  const url = new URL(location.href)
+  url.search = ''
+  url.hash = fragment
+  return url.href
+}
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Inténtalo de nuevo.'
 
 $('#landscape').innerHTML = landscape()
@@ -153,8 +158,24 @@ function home() {
 
 $('#join').hidden = !sharing
 $('#join').onclick = () => form('Visita un árbol',
-  `<label>Código del árbol<input required name="code" maxlength="12" pattern="[a-fA-F0-9]{12}" placeholder="12 caracteres" autocapitalize="characters"></label>`,
-  'Ver árbol', async data => () => { location.hash = `a/${String(data.get('code')).toUpperCase()}` })
+  `<label>Código del árbol o enlace<input required name="code" maxlength="400" placeholder="Código o enlace de MyTree" autocapitalize="off" spellcheck="false"></label>
+  <p>Usa una invitación para dejar una nota. Con tu enlace privado puedes entrar en tu árbol desde cualquier dispositivo.</p>`,
+  'Ver árbol', async data => {
+    const value = String(data.get('code')).trim()
+    if (/^[A-Fa-f0-9]{12}$/.test(value)) return () => { location.hash = `a/${value.toUpperCase()}` }
+    let fragment = value.replace(/^#/, '')
+    if (/^https?:/i.test(value)) {
+      const pasted = new URL(value)
+      const canonical = (path: string) => path.replace(/index\.html$/, '')
+      if (pasted.origin !== location.origin || canonical(pasted.pathname) !== canonical(location.pathname)) {
+        throw new Error('Pega un enlace de esta página de MyTree.')
+      }
+      fragment = pasted.hash.slice(1)
+    }
+    const match = /^(a|mi)\/([A-Fa-f0-9]{12})(?:\/([a-f0-9-]{36}))?$/.exec(fragment)
+    if (!match || (match[1] === 'mi') !== Boolean(match[3])) throw new Error('Comprueba el código o enlace.')
+    return () => { location.hash = `${match[1]}/${match[2].toUpperCase()}${match[3] ? '/' + match[3] : ''}` }
+  })
 
 
 function links(access: Access) {
@@ -162,6 +183,7 @@ function links(access: Access) {
     <p>Comparte este código: <strong>${access.code}</strong></p>
     <label>Enlace para invitados<input id="invite" readonly></label>
     <button id="copy-invite" class="primary">Copiar invitación</button>
+    <button id="share-invite" class="secondary" hidden>Compartir invitación</button>
     <hr>
     <label>Enlace privado<input id="private" readonly></label>
     <p>Guárdalo solo para ti. Es la única llave para leer mensajes y eliminar tu árbol.</p>
@@ -180,6 +202,15 @@ function links(access: Access) {
         input.select()
         copy.textContent = 'Copia el enlace seleccionado'
       }
+    }
+  }
+  const share = $<HTMLButtonElement>('#share-invite')
+  share.hidden = typeof navigator.share !== 'function'
+  share.onclick = async () => {
+    try {
+      await navigator.share({title:'MyTree',text:'¿Me dejas un mensaje para Navidad?',url:$<HTMLInputElement>('#invite').value})
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) $('#copy-invite').click()
     }
   }
   $('#delete').onclick = () => form('¿Eliminar árbol?', '<p>Se perderán todos los mensajes y ambos enlaces dejarán de funcionar. No podrás recuperarlos.</p>', 'Sí, eliminar',
