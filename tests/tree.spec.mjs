@@ -202,10 +202,10 @@ test('low light turns on the lights and the manual switch overrides it', async (
   await page.goto('/')
   const lights = button(page, 'Luces de Navidad')
   await expect(lights).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.halo').first()).toHaveCSS('opacity', '1')
+  await expect(page.locator('.tree canvas')).toHaveAttribute('data-lighting', 'night')
   await lights.click()
   await expect(lights).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.locator('.halo').first()).toHaveCSS('opacity', '0')
+  await expect(page.locator('.tree canvas')).toHaveAttribute('data-lighting', 'day')
 })
 
 async function trialWithNote(page) {
@@ -331,4 +331,60 @@ test('landscape gives a direct option and a failed vibration cannot block openin
   await expect(page.locator('.unwrap p')).toContainText('Ya estás en horizontal')
   await button(page, 'Desplegar papel').click()
   await expect(page.locator('.letter')).toHaveText('¡A casa por Navidad!')
+})
+
+test.describe('automatic lighting without reliable sensor readings', () => {
+  test.use({ timezoneId: 'Europe/Madrid' })
+
+  test('local schedule changes while visible, pauses when hidden and respects manual overrides', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-19T18:55:00+01:00') })
+    await page.addInitScript(() => { window.AmbientLightSensor = undefined })
+    await page.goto('/')
+    const lights = button(page, 'Luces de Navidad')
+    await expect(lights).toHaveAttribute('aria-pressed', 'false')
+    await page.clock.fastForward('10:00')
+    await expect(lights).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('body')).toHaveClass(/night/)
+    await lights.click()
+    await expect(lights).toHaveAttribute('aria-pressed', 'false')
+    await button(page, 'Cómo funciona').click()
+    await button(page, 'Usar horario automático').click()
+    await expect(page.locator('#light-info')).toContainText('19:00')
+    await expect(lights).toHaveAttribute('aria-pressed', 'true')
+    const visibility = hidden => page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+    await visibility(true)
+    await page.clock.fastForward('13:00:00')
+    await expect(lights).toHaveAttribute('aria-pressed', 'true')
+    await visibility(false)
+    await expect(lights).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('valid lux supersedes the schedule and a sensor error restores it', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-19T22:00:00+01:00') })
+    await page.addInitScript(() => {
+      window.AmbientLightSensor = class extends EventTarget {
+        start() { window.light = this }
+        read(lux) { this.illuminance = lux; this.dispatchEvent(new Event('reading')) }
+        stop() {}
+      }
+    })
+    await page.goto('/')
+    const lights = button(page, 'Luces de Navidad')
+    await expect(lights).toHaveAttribute('aria-pressed', 'true')
+    await button(page, 'Cómo funciona').click()
+    await page.evaluate(() => window.light.read(NaN))
+    await expect(page.locator('#light-info')).toContainText('19:00')
+    await page.evaluate(() => window.light.read(90))
+    await expect(lights).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('#light-info')).toContainText('90 lux')
+    await page.evaluate(() => {
+      window.light.dispatchEvent(new Event('error'))
+      window.light.read(120)
+    })
+    await expect(page.locator('#light-info')).toContainText('19:00')
+    await expect(lights).toHaveAttribute('aria-pressed', 'true')
+  })
 })

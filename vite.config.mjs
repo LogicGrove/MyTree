@@ -13,7 +13,20 @@ export default defineConfig(({ mode }) => {
     define: { 'import.meta.env.VITE_API_URL': JSON.stringify(origin) },
     envDir: '..',
     base: './',
-    build: { outDir: '../dist', emptyOutDir: true },
+    build: {
+      outDir: '../dist',
+      emptyOutDir: true,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'three-core', test: /three[/\\]build[/\\]three\.core\.js$/ },
+              { name: 'three-renderer', test: /three[/\\]build[/\\]three\.module\.js$/ },
+            ],
+          },
+        },
+      },
+    },
     plugins: [{
       name: 'local-postgres',
       apply: 'serve',

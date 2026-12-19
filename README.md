@@ -20,6 +20,14 @@ Guarda tu **enlace privado** (`#mi/CÓDIGO/CLAVE`): es la única forma de recupe
 
 El servidor permite leer desde las 00:00 del 25 de diciembre en la zona horaria del creador al crear el árbol. Si lo creas el 25, se abre ese día; desde el 26, los árboles nuevos esperan a la Navidad siguiente. Los ya abiertos siguen disponibles.
 
+## Explorar el árbol en 3D
+
+Arrastra con un dedo o el ratón para rodear el abeto. El movimiento vertical permite verlo desde el frente hasta la copa, sin pasar por debajo del pie. Separa dos dedos para acercarte y muévelos juntos para cambiar la altura del encuadre. También puedes usar la rueda del ratón, las flechas del teclado y los botones **+** y **−**.
+
+El botón de la bola enfoca el siguiente mensaje, incluso si está detrás del árbol. El de las esquinas amplía la vista. Pulsa **360°** o la tecla **Inicio** para restablecer la cámara. Hay doce puntos de enganche por página. Cuando abras una bola, desliza el dedo por ella para inspeccionar el relieve antes de agitar.
+
+Three.js construye las ramas, las agujas y los adornos en el dispositivo. La escena se dibuja cuando cambia la vista, el diseño o la luz. Si WebGL 2 no está disponible, se conserva la vista ilustrada con acceso a las mismas notas.
+
 ## Movimiento, vibración y luz
 
 La prueba y las notas compartidas ya desbloqueadas se abren en dos pasos.
@@ -27,7 +35,7 @@ La prueba y las notas compartidas ya desbloqueadas se abren en dos pasos.
 1. Toca una bola. Si el navegador pide permiso de movimiento, acéptalo y agita el móvil suavemente. La bola se balancea y el indicador avanza. Si hay vibración, los pulsos se alargan con el progreso y se aceleran con las sacudidas. También puedes pulsar **Abrir sin agitar**.
 2. Cuando salga el papel, gira el móvil en horizontal. Si el giro automático está bloqueado, mantén el teléfono de lado un momento. Si no responde, pulsa **Desplegar papel**.
 
-La bombilla permite cambiar las luces a mano. Si el navegador proporciona luz ambiental, el fondo se oscurece y las luces se encienden por debajo de 25 lux. Vuelven al estado de día al superar 45 lux. En **Cómo funciona** puedes consultar el estado y, si está disponible, pulsar **Usar luz ambiental** para recuperar el modo automático. Las lecturas se procesan en el dispositivo y no se guardan.
+La bombilla permite cambiar las luces a mano. Si el navegador proporciona luz ambiental, el fondo se oscurece y las luces se encienden por debajo de 25 lux. Vuelven al estado de día al superar 45 lux. Si el navegador no entrega lecturas válidas, la escena usa el horario local de noche de 19:00 a 08:00. En **Cómo funciona** puedes consultar los lux o el horario activo y volver al modo automático después de pulsar la bombilla. Este horario solo afecta a la iluminación. Las lecturas se procesan en el dispositivo y no se guardan.
 
 ## Interfaz
 

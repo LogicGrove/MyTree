@@ -201,7 +201,7 @@ dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); col
   .tree { width: min(94vw,44svh); min-width: min(272px,92vw) }
   body:has(nav) .tree { width: min(94vw,36svh) }
   .editing .tree { width: min(85vw,calc((100svh - 478px)*.83)); min-width: min(215px,74vw) }
-  .editing:has(#create) .tree { width: min(85vw,calc((100svh - 530px)*.83)) }
+  .editing:not(.explore):has(#create) .tree { width: min(85vw,calc((100svh - 530px)*.83)) }
   .panel { padding: 22px; width: min(93%,440px); border-radius: 30px }
   h1 { font-size: 2rem }
   .intro p { font-size: .93rem; margin-top: 6px }
@@ -237,4 +237,51 @@ dialog .letter { white-space: pre-wrap; font: 440 1.28rem/1.55 var(--serif); col
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass, .panel, dialog { background: #302658; -webkit-backdrop-filter: none; backdrop-filter: none }
+}
+
+/* The native buttons track the projected baubles for touch and keyboard use. */
+.scene { position: relative; align-content: center; gap: 5px }
+.tree.spatial { touch-action: none; user-select: none; overflow: hidden }
+.spatial > svg { display: none }
+.spatial > canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; outline-offset: -3px }
+.spatial > canvas:active { cursor: grabbing }
+body:not(.explore) .spatial > canvas:not([data-zoom="1.00"]) {
+  mask-image: linear-gradient(to right,transparent,#000 5% 95%,transparent), linear-gradient(transparent,#000 5% 95%,transparent);
+  mask-composite: intersect;
+}
+.spatial .ornament span { display: none }
+.spatial .ornament { min-height: 44px }
+.spatial button.ornament:hover { box-shadow: inset 0 0 7px #fff8, 0 0 14px #ffe4ab80 }
+.view-tools { z-index: 1; display: flex; padding: 2px 6px; border-radius: 40px; align-items: center; background-color: #211a4d94 }
+.view-tools button { width: 44px; height: 42px; padding: 0; font-size: .88rem; gap: 5px }
+.view-tools button:nth-child(2) { width: 70px }
+.view-tools button:last-child { margin-left: 4px }
+.view-tools button svg { width: 18px }
+.view-tools button:disabled { opacity: .43 }
+.view-tools button:enabled:hover { background-color: #ffffff19 }
+.orbit canvas { position: relative; z-index: 1; width: 166px; height: 166px; cursor: grab; touch-action: none; transform-origin: 50% 93%; transform: rotate(var(--tilt,0deg)); transition: transform .12s ease-out; animation: sway .7s ease-out 1 }
+/* WebGL reads the portrait from its lower left corner. */
+.orbit canvas { scale: 1 -1; translate: 0 -86% }
+.explore .panel, .explore header { display: none }
+.explore { overflow: hidden }
+.explore main { display: block; width: 100%; padding: 0 }
+.explore .scene { height: 100dvh; display: grid; grid-template-rows: 1fr auto; padding-bottom: max(14px,env(safe-area-inset-bottom)) }
+body.explore .scene .tree.spatial { width: 100%; height: 100%; min-width: 0; min-height: 0; aspect-ratio: auto }
+@media (max-width: 800px), (orientation: portrait) {
+  .scene:has(.spatial) { gap: 0 }
+  body:not(.explore) .scene .tree.spatial { width: min(94vw,38svh) }
+  .editing:not(.explore) .scene .tree.spatial { width: min(85vw,calc((100svh - 498px)*.83)) }
+  .editing:not(.explore):has(#create) .scene .tree.spatial { width: min(85vw,calc((100svh - 552px)*.83)) }
+  .view-tools { padding-block: 0 }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body:not(.explore) .scene { grid-template-columns: minmax(0,1fr) }
+  body:not(.explore) .scene .tree.spatial { min-width: 0; max-width: min(100%,calc((100svh - 120px)*.83)) }
+  .view-tools { max-width: 100%; padding-inline: 1px }
+  .view-tools button { min-width: 0; gap: 2px }
+  .view-tools button:nth-child(2) { width: 58px }
+  .view-tools button:last-child { margin-left: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit canvas { transform: none }
 }

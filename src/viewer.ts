@@ -1,0 +1,322 @@
+import * as T from 'three'
+import { makeBauble } from './baubles'
+import { makeFir } from './fir'
+import { decorations, studio } from './decor'
+import { tree } from './art'
+import type { Ornament } from './api'
+
+const pi = Math.PI
+const clamp = T.MathUtils.clamp
+const glyph = (path:string) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
+
+function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+  const renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true})
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(30,1,.1,80)
+  studio(scene)
+  const fir = makeFir()
+  const decor = decorations()
+  const balls = new T.Group()
+  scene.add(fir.group,decor.group,balls)
+  canvas.tabIndex = 0
+  canvas.setAttribute('aria-label','Árbol en 3D. Arrastra o usa las flechas para girar. Pulsa más o menos para ampliar o reducir.')
+  const tools = document.createElement('div')
+  tools.className = 'view-tools glass'
+  tools.innerHTML = `<button aria-label="Alejar" title="Alejar">${glyph('M5 12h14')}</button>
+    <button aria-label="Centrar árbol" title="Centrar árbol">${glyph('M20 6v5h-5m5 0a8 8 0 1 0-2 7')}<span>360°</span></button>
+    <button aria-label="Acercar" title="Acercar">${glyph('M5 12h14M12 5v14')}</button>
+    <button aria-label="Siguiente bola" title="Siguiente bola">${glyph('M8 6a7 7 0 1 0 4 0M8 6V3h4v3M18 7l4 4-4 4')}</button>
+    <button aria-label="Ampliar vista" title="Ampliar vista">${glyph('M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6')}</button>`
+  const [out,center,closer,next,expand] = tools.querySelectorAll('button')
+  let root: HTMLElement
+  let markers: HTMLElement[] = []
+  let angle = 0, elevation = .115, zoom = 1, focus = 3.26
+  let design = 0, index = 0, frame = 0
+  let width = 0, height = 0
+  const eye = new T.Vector3()
+  const point = new T.Vector3()
+
+  function render() {
+    frame = 0
+    if (!canvas.isConnected || context.isContextLost()) return
+    width = canvas.clientWidth
+    height = canvas.clientHeight
+    if (!width || !height) return
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, 1340/Math.max(width,height))
+    const w = Math.round(width*dpr), h = Math.round(height*dpr)
+    if (canvas.width!==w || canvas.height!==h) renderer.setSize(w,h,false)
+    camera.aspect = w/h
+    const distance = Math.max(3.55,2.66/camera.aspect)/Math.tan(pi/12)/zoom
+    camera.position.setFromSphericalCoords(distance,pi/2-elevation,angle)
+    // Keep even the closest overhead view clear of the topper.
+    const target = T.MathUtils.lerp(focus,3.26,Math.sin(elevation)**2)
+    camera.position.y += target
+    camera.lookAt(0,target,0)
+    camera.updateProjectionMatrix()
+    renderer.render(scene,camera)
+    canvas.dataset.elevation = String(Math.round(elevation*180/pi))
+    canvas.dataset.azimuth = String(Math.round(angle*180/pi))
+    canvas.dataset.zoom = zoom.toFixed(2)
+    out.disabled = zoom<=1
+    closer.disabled = zoom>=2.6
+    // Buttons stay over the real attachment points, including after a pinch or a resize.
+    markers.forEach((marker,i)=>{
+      const ball = balls.children[i]
+      const pos = ball.position
+      const facing = (pos.x*Math.sin(angle)+pos.z*Math.cos(angle))/Math.hypot(pos.x,pos.z)
+      eye.copy(pos).applyMatrix4(camera.matrixWorldInverse)
+      point.copy(pos).project(camera)
+      marker.hidden = (facing < -.4 && elevation<1.17) || Math.abs(point.x)>1 || Math.abs(point.y)>1
+      const size = height*ball.scale.x/(-eye.z*Math.tan(pi/12))
+      marker.style.cssText = `left:${(1+point.x)*50}%;top:${(1-point.y)*50}%;width:${Math.max(44,size)}px;z-index:${Math.round(1000+eye.z*20)}`
+    })
+  }
+  function draw() {
+    if (!frame) frame = requestAnimationFrame(render)
+  }
+  function lighting() {
+    const night = document.body.classList.contains('night')
+    fir.tint(design%4,night)
+    decor.update(design,night)
+    canvas.dataset.lighting = night ? 'night' : 'day'
+    draw()
+  }
+  new MutationObserver(()=>{
+    if (document.body.classList.contains('night') !== (canvas.dataset.lighting==='night')) lighting()
+  }).observe(document.body,{attributes:true,attributeFilter:['class']})
+  new ResizeObserver(()=>{
+    if (width!==canvas.clientWidth || height!==canvas.clientHeight) draw()
+  }).observe(canvas)
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault()
+    input.abort()
+    root.classList.remove('spatial')
+    markers.forEach((marker,i)=>{
+      marker.hidden=false
+      marker.style.cssText=marker.dataset.original!
+    })
+    tools.hidden=true
+    canvas.hidden=true
+    fullscreen(false)
+  })
+  canvas.addEventListener('webglcontextrestored',()=>{
+    canvas.hidden=tools.hidden=false
+    root.classList.add('spatial')
+    gestures()
+    draw()
+  })
+  function reset() {
+    angle=0
+    elevation=.115
+    zoom=1
+    focus=3.26
+    index=0
+    draw()
+  }
+  function move(dx:number,dy:number) {
+    angle = (angle-dx*2*pi/canvas.clientWidth)%(2*pi)
+    elevation = clamp(elevation + dy*pi/canvas.clientHeight,0,pi/2-.005)
+    draw()
+  }
+  function magnify(ratio:number, y=0) {
+    const before = zoom
+    zoom = clamp(zoom*ratio,1,2.6)
+    focus = zoom===1 ? 3.26 : clamp(focus + y*7*(1/before-1/zoom),1,5.55)
+    draw()
+  }
+  function fullscreen(open:boolean) {
+    document.body.classList.toggle('explore',open)
+    const label = open ? 'Salir de la vista ampliada' : 'Ampliar vista'
+    expand.setAttribute('aria-label',label)
+    expand.title=label
+    expand.innerHTML = glyph(open ? 'M6 6l12 12M6 18L18 6' : 'M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6')
+    draw()
+  }
+  window.addEventListener('keydown',e=>{
+    if (e.key==='Escape' && !document.querySelector('dialog[open]')) fullscreen(false)
+  })
+  expand.onclick=()=>fullscreen(!document.body.classList.contains('explore'))
+  out.onclick=()=>magnify(1/1.3)
+  closer.onclick=()=>magnify(1.3)
+  center.onclick=reset
+  function aim(i:number) {
+    const p = balls.children[i].position
+    angle=Math.atan2(p.x,p.z)
+    elevation=.07
+    focus=p.y
+    zoom=2
+    index=i
+    draw()
+  }
+  next.onclick=()=>aim((index+1)%balls.children.length)
+  canvas.onkeydown=e=>{
+    const commands: Record<string,()=>void> = {
+      ArrowRight:()=>move(-canvas.clientWidth/12,0), ArrowLeft:()=>move(canvas.clientWidth/12,0),
+      ArrowUp:()=>move(0,canvas.clientHeight/18), ArrowDown:()=>move(0,-canvas.clientHeight/18),
+      '+':()=>magnify(1.2), '=':()=>magnify(1.2), '-':()=>magnify(1/1.2), Home:reset,
+    }
+    if(Object.hasOwn(commands,e.key)) { e.preventDefault(); commands[e.key]() }
+  }
+  const pointers = new Map<number,T.Vector2>()
+  let dragged = false
+  let travel = 0
+  let input = new AbortController()
+  function gestures() {
+    input.abort()
+    pointers.clear()
+    input = new AbortController()
+    const signal=input.signal
+    root.addEventListener('wheel',e=>{
+      if(e.ctrlKey) return
+      e.preventDefault()
+      const box = canvas.getBoundingClientRect()
+      magnify(Math.exp(-clamp(e.deltaY,-150,150)*.002),.5-(e.clientY-box.top)/box.height)
+    },{passive:false,signal})
+    root.addEventListener('pointerdown',e=>{
+      if(e.button!==0) return
+      if(!pointers.size) { dragged=false; travel=0 }
+      const target = e.target as HTMLElement
+      target.setPointerCapture(e.pointerId)
+      pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
+      if(pointers.size>1) dragged=true
+    },{signal})
+    root.addEventListener('pointermove',e=>{
+      const previous=pointers.get(e.pointerId)
+      if(!previous) return
+      const dx=e.clientX-previous.x, dy=e.clientY-previous.y
+      travel+=Math.hypot(dx,dy)
+      if(travel>6) dragged=true
+      if(pointers.size===2) {
+        const other = [...pointers.values()].find(p=>p!==previous)!
+        const length = other.distanceTo(previous)
+        previous.set(e.clientX,e.clientY)
+        if(length>8) {
+          const box=canvas.getBoundingClientRect()
+          magnify(other.distanceTo(previous)/length,.5-((previous.y+other.y)*.5-box.top)/box.height)
+          if (zoom>1) focus=clamp(focus+dy*3.5/(zoom*box.height),1,5.55)
+        }
+      } else {
+        previous.set(e.clientX,e.clientY)
+        if(dragged) move(dx,dy)
+      }
+    },{signal})
+    for (const type of ['pointerup','pointercancel','lostpointercapture'] as const) {
+      root.addEventListener(type,e=>pointers.delete(e.pointerId),{signal})
+    }
+    root.addEventListener('click',e=>{
+      if(dragged && e.detail) { e.preventDefault(); e.stopPropagation() }
+    },{signal,capture:true})
+  }
+
+  return {
+    mount(container:HTMLElement,items:Ornament[],value:number,focusNew:boolean) {
+      root=container
+      markers=Array.from(root.querySelectorAll<HTMLElement>('.ornament'))
+      design=value
+      // A new page or removal changes which note occupies each anchor.
+      if (items.length || balls.children.length) reset()
+      balls.clear()
+      items.forEach((item,i)=>{
+        const ball=makeBauble(item.color,i)
+        const radius = .225
+        ball.position.copy(fir.anchors[i])
+        ball.position.y-=radius*1.9
+        ball.rotation.y = Math.atan2(ball.position.x,ball.position.z)
+        ball.scale.setScalar(radius)
+        balls.add(ball)
+        markers[i].dataset.original=markers[i].style.cssText
+      })
+      if (focusNew && items.length) {
+        index=items.length-1
+        angle=balls.children[index].rotation.y
+      }
+      next.hidden=!items.length
+      root.prepend(canvas)
+      root.after(tools)
+      const active=!context.isContextLost()
+      canvas.hidden=tools.hidden=!active
+      root.classList.toggle('spatial',active)
+      if (active) gestures()
+      lighting()
+      if (frame) cancelAnimationFrame(frame)
+      render()
+    },
+    preview(orbit:HTMLElement,i:number,signal:AbortSignal) {
+      const current = balls.children[i]
+      if (!current || context.isContextLost()) return
+      const model=current.clone()
+      model.position.set(0,0,0)
+      model.rotation.set(0,0,0)
+      model.scale.setScalar(1)
+      const closeUp = new T.Scene()
+      closeUp.environment=scene.environment
+      closeUp.environmentIntensity=scene.environmentIntensity
+      for(const light of scene.children) if(light instanceof T.Light) closeUp.add(light.clone())
+      closeUp.add(model)
+      const portrait=new T.PerspectiveCamera(30,1,.1,20)
+      portrait.position.set(0,.35,5.94)
+      portrait.lookAt(0,.35,0)
+      const inset=document.createElement('canvas')
+      inset.width=inset.height=320
+      const ctx=inset.getContext('2d')
+      if(!ctx) return
+      // Render just the turning ornament, without redrawing the entire fir.
+      const target = new T.WebGLRenderTarget(320,320,{colorSpace:T.SRGBColorSpace,samples:2})
+      signal.addEventListener('abort',()=>target.dispose(),{once:true})
+      const image = ctx.createImageData(320,320)
+      const pixels = new Uint8Array(image.data.buffer)
+      const paint=()=>{
+        if(signal.aborted || context.isContextLost()) return
+        renderer.setRenderTarget(target)
+        try {
+          renderer.render(closeUp,portrait)
+          renderer.readRenderTargetPixels(target,0,0,320,320,pixels)
+          ctx.putImageData(image,0,0)
+        } finally {
+          renderer.setRenderTarget(null)
+        }
+      }
+      paint()
+      orbit.replaceChildren(inset)
+      let x=0, pending=0
+      inset.onpointerdown=e=>{ x=e.clientX; inset.setPointerCapture(e.pointerId) }
+      inset.onpointermove=e=>{
+        if(!inset.hasPointerCapture(e.pointerId)) return
+        model.rotation.y+=(e.clientX-x)*.04
+        x=e.clientX
+        if(!pending) pending=requestAnimationFrame(()=>{pending=0;paint()})
+      }
+    },
+    reset,
+    leave:()=>fullscreen(false)
+  }
+}
+
+let viewer: ReturnType<typeof createViewer> | null | undefined
+export function showTreeModel(host:HTMLElement,items:Ornament[],interactive:boolean,design=0,focusNew=false) {
+  host.innerHTML=tree(items,interactive,design)
+  const root=host.querySelector<HTMLElement>('.tree')!
+  try {
+    if (viewer===undefined) {
+      const canvas=document.createElement('canvas')
+      const context=canvas.getContext('webgl2',{alpha:true,antialias:true})
+      viewer=context ? createViewer(canvas,context) : null
+    }
+    viewer?.mount(root,items,Number(root.dataset.design),focusNew)
+  } catch (error) {
+    console.warn('Se usará la ilustración del árbol.',error)
+    viewer=null
+    document.body.classList.remove('explore')
+    host.innerHTML=tree(items,interactive,design)
+  }
+}
+
+export function previewBauble(i:number,signal:AbortSignal) {
+  const orbit=document.querySelector<HTMLElement>('.orbit')
+  if (orbit) viewer?.preview(orbit,i,signal)
+}
+
+export function leaveViewer() {
+  viewer?.leave()
+  viewer?.reset()
+}

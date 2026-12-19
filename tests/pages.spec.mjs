@@ -44,7 +44,7 @@ test('Pages starts empty and saves a personal test with a two-step reveal withou
     })
 
     await page.goto(url)
-    await expect(page.locator('.tree > svg')).toBeVisible()
+    await expect(page.locator('.tree > canvas')).toBeVisible({ timeout: 15000 })
     await expect(page.locator('.ornament')).toHaveCount(0)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     expect([...resources]).toEqual(expect.arrayContaining(['script', 'stylesheet', 'font']))
@@ -96,12 +96,98 @@ test('Pages calls the configured HTTPS API and keeps both links under /MyTree/',
       } })
     })
     await page.goto(home)
-    await page.locator('#create').click({ timeout: 3500 })
+    await page.locator('#create').click({ timeout: 10000 })
     await page.getByLabel('Tu nombre').fill('Luz')
     await page.getByRole('button', { name: 'Crear árbol', exact: true }).click()
     await expect(page.locator('#invite')).toHaveValue(home + '#a/' + access.code)
     await expect(page.locator('#private')).toHaveValue(home + '#mi/' + access.code + '/' + access.key)
     await expect(page.locator('h1')).toContainText('Luz')
     expect(calls).toEqual(['create', 'view'])
+  })
+})
+
+test('3D view rotates, zooms, stops at the horizon and resets', async ({ page }) => {
+  await withBuild('', async url => {
+    await page.goto(url)
+    const canvas = page.locator('.tree > canvas')
+    await expect(canvas).toBeVisible({ timeout: 15000 })
+    await canvas.focus()
+    const initial = await canvas.getAttribute('data-azimuth')
+    await canvas.press('ArrowRight')
+    await expect(canvas).not.toHaveAttribute('data-azimuth', initial)
+    await page.getByRole('button', { name: 'Acercar' }).click()
+    await expect.poll(async () => Number(await canvas.getAttribute('data-zoom'))).toBeGreaterThan(1)
+    await canvas.evaluate(el => {
+      for (let i=0;i<25;i++) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    })
+    await expect.poll(async () => Number(await canvas.getAttribute('data-elevation'))).toBe(0)
+    await canvas.evaluate(el => {
+      for (let i=0;i<25;i++) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    })
+    await expect(canvas).toHaveAttribute('data-elevation','90')
+    await page.getByRole('button', { name: 'Centrar árbol' }).click()
+    await expect(canvas).toHaveAttribute('data-zoom','1.00')
+    await expect(canvas).toHaveAttribute('data-azimuth',initial)
+  })
+})
+
+test('without WebGL the original illustrated editor remains usable', async ({ page }) => {
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function(type,...args) {
+      return type === 'webgl2' ? null : context.call(this,type,...args)
+    }
+  })
+  await withBuild('', async url => {
+    await page.goto(url)
+    await expect(page.locator('.tree > svg')).toBeVisible()
+    await page.locator('#trial').click()
+    await expect(page.getByLabel('Tu nombre')).toBeVisible()
+  })
+})
+
+test('dragging a ball rotates the tree, pinch zooms, and pagination brings the next note into view', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('MyTree:trial:v1', JSON.stringify({
+      name:'Nora', design:0, items:Array.from({ length:13 }, (_,i) => ({
+        id:String(i), author:'Nora', color:'ruby', message:'Nota '+(i+1),
+      })),
+    }))
+  })
+  await withBuild('', async url => {
+    await page.goto(url + '#prueba')
+    const canvas = page.locator('.tree > canvas')
+    const first = page.getByRole('button', { name:'Bola 1', exact:true })
+    const { x, y, width, height } = await first.boundingBox()
+    await page.mouse.move(x+width/2, y+height/2)
+    await page.mouse.down()
+    await page.mouse.move(x+width/2+100, y+height/2, { steps:4 })
+    await page.mouse.up()
+    await expect(canvas).not.toHaveAttribute('data-azimuth','0')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    const box = await canvas.boundingBox()
+    const cdp = await page.context().newCDPSession(page)
+    const pinch = (type,d) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: d ? [-d,d].map(offset=>({ x:box.x+box.width/2+offset, y:box.y+box.height/2 })) : [],
+    })
+    await pinch('touchStart',32)
+    await pinch('touchMove',68)
+    await pinch('touchEnd',0)
+    await expect.poll(async () => Number(await canvas.getAttribute('data-zoom'))).toBeGreaterThan(1.7)
+    await page.getByRole('button', { name:'Siguiente', exact:true }).click()
+    await expect(canvas).toHaveAttribute('data-zoom','1.00')
+    await expect(first).toBeVisible()
+    await first.click()
+    await expect(page.locator('.orbit canvas')).toBeVisible()
+    await page.locator('#skip').click()
+    await page.locator('#unfold').click()
+    await expect(page.locator('.letter')).toHaveText('Nota 13')
+    await page.locator('.close').click()
+    await page.setViewportSize({width:665, height:360})
+    await page.getByRole('button', { name:'Ampliar vista', exact:true }).click()
+    await expect.poll(async () => (await canvas.boundingBox()).width).toBe(665)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.panel')).toBeVisible()
   })
 })

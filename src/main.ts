@@ -3,7 +3,8 @@ import '@fontsource-variable/fraunces/wght-italic.css'
 import '@fontsource-variable/nunito-sans'
 import './style.css'
 import { api, sharing, local, type Ornament, type Access, type Tree } from './api'
-import { topperIcon, landscape, pageSize, tree } from './art'
+import { topperIcon, landscape, pageSize } from './art'
+import { showTreeModel, previewBauble, leaveViewer } from './viewer'
 import { saved, trial } from './trial'
 import { setupGlass } from './glass'
 import { reveal } from './reveal'
@@ -45,13 +46,13 @@ dialog.addEventListener('close', () => {
 $('#help').onclick = () => {
   modal('Cómo funciona', `
     <ol>
-      <li>Crea una prueba y añade una nota.</li>
-      <li>Toca la bola y acepta el permiso de movimiento. Agita suavemente hasta que salga el papel. Si tu móvil vibra, notarás pulsos cada vez más largos.</li>
+      ${scene.querySelector('.spatial') ? '<li>Arrastra para girar el árbol y separa dos dedos para acercarte. El botón con una bola te lleva a la siguiente. Pulsa 360° para centrar el árbol.</li>' : '<li>Estás en la vista ilustrada. Para girar el árbol necesitas un navegador con WebGL 2.</li>'}
+      <li>Añade una nota y toca su bola. Acepta el permiso de movimiento si te lo pide. Agita suavemente hasta que salga el papel. Si tu móvil vibra, notarás pulsos cada vez más largos.</li>
       <li>Gíralo en horizontal para leer. También puedes pulsar <strong>Abrir sin agitar</strong> y <strong>Desplegar papel</strong>.</li>${sharing ? '<li>Para recibir mensajes, crea un árbol compartido. Guarda el enlace privado y envía solo la invitación. Las notas se abren el 25 de diciembre.</li>' : ''}
     </ol>
     <div class="light-help">
       <strong>Luces del árbol</strong>
-      <p>Con poca luz se encienden solas si hay sensor. La bombilla activa el control manual.</p>
+      <p>Con poca luz se encienden solas. Sin lecturas del sensor se usa el horario del móvil, de 19:00 a 08:00. La bombilla activa el modo manual.</p>
       <p id="light-info"></p>
       <button id="automatic" class="secondary" hidden>Usar luz ambiental</button>
     </div>
@@ -107,9 +108,14 @@ function home() {
         <span aria-hidden="true">${group === 1 ? topperIcon(i) : ''}</span>
       </label>`).join('')
     }</div></fieldset>`).join('')
-  intro.innerHTML = `<h1>Diseña tu árbol</h1><p>${sharing ? 'Cada invitado puede dejarte una nota para Navidad.' : 'Escribe una nota de prueba, agita el móvil y gíralo para leerla.'}</p>
+  intro.innerHTML = `<h1>Diseña tu árbol</h1><p></p>
     <div class="controls">${controls}</div>`
-  const paint = () => { scene.innerHTML = tree([], false, design) }
+  const paint = () => {
+    showTreeModel(scene, [], false, design)
+    $('.intro p').textContent = sharing ? 'Cada invitado puede dejarte una nota para Navidad.'
+      : scene.querySelector('.spatial') ? 'Arrastra para girar el árbol y separa dos dedos para verlo de cerca.'
+      : 'Escribe una nota de prueba, agita el móvil y gíralo para leerla.'
+  }
   paint()
   intro.onchange = () => {
     const parts = Array.from(intro.querySelectorAll<HTMLInputElement>('input:checked'), input => Number(input.value))
@@ -223,9 +229,10 @@ function showTree(access: Access, data: Tree) {
     : 'Deja un deseo en una bola. Solo lo podrá leer quien creó el árbol.'
 
   const last = Math.max(0, Math.ceil(count / pageSize) - 1)
+  const focusNew = page === Infinity
   page = Math.min(page, last)
   const items = data.items.slice(page*pageSize, (page+1)*pageSize)
-  scene.innerHTML = tree(items, owner, data.design)
+  showTreeModel(scene, items, owner, data.design, focusNew)
   scene.querySelectorAll<HTMLButtonElement>('button.ornament').forEach((ball, i) => {
     ball.onclick = () => {
       if (!data.open) {
@@ -252,6 +259,7 @@ function showTree(access: Access, data: Tree) {
           })
       }
       reveal(item, modal, read)
+      previewBauble(i, activeModal.signal)
     }
   })
   actions.innerHTML = (last ? `<nav><button aria-label="Anterior" ${!page ? 'disabled' : ''}>‹</button>${page+1} / ${last+1}<button aria-label="Siguiente" ${page === last ? 'disabled' : ''}>›</button></nav>` : '') +
@@ -285,9 +293,9 @@ async function render() {
   const match = /^(?:a\/([0-9A-F]{12})|mi\/([0-9A-F]{12})\/([a-f0-9-]{36}))$/.exec(path)
   actions.replaceChildren()
   intro.innerHTML = '<p role="status">Buscando tu árbol…</p>'
-  scene.innerHTML = tree([], false)
   try {
     if (path === 'prueba') return showTree({ code: 'prueba' }, trial.view())
+    showTreeModel(scene, [], false)
     if (!match) throw new Error('Enlace no válido')
     if (!sharing) throw new Error('Las invitaciones aún no están disponibles.')
     const access = match[1] ? { code: match[1] } : { code: match[2], key: match[3] }
@@ -295,6 +303,7 @@ async function render() {
     if (current === revision) showTree(access, data)
   } catch (error) {
     if (current !== revision) return
+    showTreeModel(scene, [], false)
     intro.innerHTML = '<h1 class="error"></h1>'
     $('h1').textContent = errorText(error)
     actions.innerHTML = '<button class="primary">Reintentar</button><a class="glass" href="#">Inicio</a>'
@@ -304,6 +313,7 @@ async function render() {
 
 window.addEventListener('hashchange', () => {
   dialog.close()
+  leaveViewer()
   page = 0
   void render()
 })

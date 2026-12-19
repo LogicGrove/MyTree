@@ -2,6 +2,7 @@ import { copyFile, cp, readdir, unlink } from 'node:fs/promises'
 import { build } from 'vite'
 
 await build()
+await copyFile('node_modules/three/LICENSE', 'dist/assets/three-LICENSE.txt')
 for (const font of ['fraunces', 'nunito-sans']) {
   await copyFile(`node_modules/@fontsource-variable/${font}/LICENSE`, `dist/assets/${font}-OFL.txt`)
 }
