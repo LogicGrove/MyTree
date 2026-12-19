@@ -50,6 +50,16 @@ test('Pages preflight and JSON requests share an explicit, uncached origin', asy
   assert.deepEqual(requests, [data])
 })
 
+test('unconfigured service reports no readiness without invoking SQL or exposing errors', async () => {
+  const before = requests.length
+  const readyUrl = new URL('/ready', url)
+  assert.equal((await fetch(readyUrl)).status,403)
+  const response = await fetch(readyUrl, { headers: { origin } })
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { ready: false })
+  assert.equal(requests.length, before)
+})
+
 test('cross-origin, malformed, oversized and unknown calls never reach SQL', async () => {
   const before = requests.length
   assert.equal((await post({ operation: 'view', payload }, 'https://other.invalid')).status, 403)

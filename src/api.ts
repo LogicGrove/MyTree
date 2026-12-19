@@ -7,9 +7,21 @@ export type Note = { author: string; message: string }
 
 const url = import.meta.env.VITE_API_URL
 export const local = import.meta.env.DEV && !url
-export const sharing = local || Boolean(url)
+export const configured = local || Boolean(url)
+
+export async function ready(): Promise<boolean> {
+  if (!url) return local
+  try {
+    const response = await fetch(url + '/ready', {
+      credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(12000),
+    })
+    return response.ok && (await response.json()).ready === true
+  } catch { return false }
+}
 
 const errors = new Map([
+  ['unavailable', 'El servicio de árboles compartidos no está disponible. Inténtalo más tarde.'],
   ['missing', 'Árbol no encontrado'],
   ['denied', 'El enlace privado no es válido.'],
   ['invalid', 'Revisa los datos e inténtalo de nuevo.'],

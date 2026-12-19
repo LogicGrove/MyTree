@@ -32,7 +32,7 @@ function limiter() {
   }
 }
 
-export function handler(rpc, allowedOrigin) {
+export function handler(rpc, allowedOrigin, ready = async () => false) {
   const accept = limiter()
   return async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -47,14 +47,19 @@ export function handler(rpc, allowedOrigin) {
       res.writeHead(status).end(JSON.stringify({ message }))
     }
     if (req.url === '/' && req.method === 'GET') return res.end('{"service":"MyTree"}')
-    if (req.url !== endpoint) return fail(404, 'missing')
-    if (req.method !== 'POST' && req.method !== 'OPTIONS') return fail(405)
+    const check = req.url === '/ready' && req.method === 'GET'
+    if (!check && req.url !== endpoint) return fail(404, 'missing')
+    if (!check && req.method !== 'POST' && req.method !== 'OPTIONS') return fail(405)
     if (allowedOrigin) {
       res.setHeader('Vary', 'Origin')
       if (req.headers.origin !== allowedOrigin) return fail(403, 'denied')
       res.setHeader('Access-Control-Allow-Origin', allowedOrigin)
-      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+      res.setHeader('Access-Control-Allow-Methods', check ? 'GET' : 'POST, OPTIONS')
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    }
+    if (check) {
+      const available = await ready().catch(() => false)
+      return res.end(JSON.stringify({ ready: available === true }))
     }
     if (req.method === 'OPTIONS') return res.writeHead(204).end()
     if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') return fail(415)

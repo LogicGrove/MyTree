@@ -2,7 +2,7 @@ import '@fontsource-variable/fraunces'
 import '@fontsource-variable/fraunces/wght-italic.css'
 import '@fontsource-variable/nunito-sans'
 import './style.css'
-import { api, sharing, local, type Ornament, type Access, type Tree } from './api'
+import { api, ready, configured, local, type Ornament, type Access, type Tree } from './api'
 import { topperIcon, landscape, pageSize } from './art'
 import { showTreeModel, previewBauble, leaveViewer } from './viewer'
 import { validSecrets } from './vault'
@@ -17,6 +17,7 @@ const content = $('#content')
 const intro = $('.intro')
 const scene = $('.scene')
 const actions = $('.actions')
+let sharing = local
 let revision = 0
 let page = 0
 let activeModal = new AbortController()
@@ -151,6 +152,11 @@ function home() {
     design = parts[0] + parts[1]*4 + parts[2]*12
     paint()
   }
+  homeActions()
+}
+
+function homeActions() {
+  const draft = saved()
   actions.innerHTML = `${sharing ? `<button class="primary" id="create">Crear mi árbol ${icon('arrow')}</button>` : ''}
     <button class="${sharing ? 'secondary' : 'primary'}" id="trial">${sharing ? (draft ? 'Continuar prueba' : 'Probar sin cuenta') : (draft ? 'Continuar mi prueba' : 'Crear árbol de prueba') + ' ' + icon('arrow')}</button>
     ${sharing ? '<button id="login" class="secondary">Ya tengo cuenta</button>' : ''}`
@@ -358,12 +364,18 @@ async function render() {
   const path = location.hash.slice(1)
   document.body.classList.toggle('editing', !path)
   if (path !== 'cuenta') session = undefined
-  if (!path) return home()
-  if (path === 'cuenta' && !session) {
-    history.replaceState(null, '', link(''))
+  const signIn = path === 'cuenta' && !session
+  if (!path || signIn) {
+    if (signIn) history.replaceState(null, '', link(''))
     document.body.classList.add('editing')
     home()
-    $('#login')?.click()
+    if (configured && !sharing && await ready() && current === revision) {
+      sharing = true
+      $('#join').hidden = false
+      $('.intro p').textContent = 'Cada invitado puede dejarte una nota para Navidad.'
+      homeActions()
+    }
+    if (signIn && current === revision && !dialog.open) $('#login')?.click()
     return
   }
   const access = path === 'cuenta' ? session : parseLink(path)
@@ -373,9 +385,13 @@ async function render() {
     if (path === 'prueba') return showTree({ code: 'prueba' }, trial.view())
     showTreeModel(scene, [], false)
     if (!access) throw new Error('Enlace no válido')
-    if (!sharing) throw new Error('Las invitaciones aún no están disponibles.')
+    if (!configured) throw new Error('Las invitaciones aún no están disponibles.')
     const data = await api.view(access)
-    if (current === revision) showTree(access, data)
+    if (current === revision) {
+      sharing = true
+      $('#join').hidden = false
+      showTree(access, data)
+    }
   } catch (error) {
     if (current !== revision) return
     showTreeModel(scene, [], false)

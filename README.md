@@ -6,11 +6,11 @@ Cada árbol empieza vacío. Elige uno de cuatro colores, una estrella, una luna 
 
 ## Prueba inmediata
 
-Pulsa **Crear árbol de prueba**, escribe tu nombre y usa **Añadir nota**. Elige el color de la bola y pulsa **Colgar en el árbol**. La prueba no tiene espera de Navidad. Toca una bola, agita el móvil para soltar el papel y gíralo en horizontal para leer la nota. Con **Editar diseño** y **Continuar mi prueba** puedes cambiar el aspecto sin perder las notas.
+Pulsa **Crear árbol de prueba** o **Probar sin cuenta**, escribe tu nombre y usa **Añadir nota**. Elige el color de la bola y pulsa **Colgar en el árbol**. La prueba no tiene espera de Navidad. Toca una bola, agita el móvil para soltar el papel y gíralo en horizontal para leer la nota. Con **Editar diseño** y el botón para continuar la prueba puedes cambiar el aspecto sin perder las notas.
 
 La prueba se guarda en el navegador de este dispositivo. Otras personas que usen el mismo perfil podrán verla. Puedes eliminar notas o borrar la prueba completa. Borrar los datos del sitio también elimina la prueba.
 
-El editor y la prueba funcionan en GitHub Pages sin servidor. Los controles de invitación aparecen al configurar `apiOrigin` en [deployment.json](deployment.json). Las pruebas nunca se envían a la base de datos.
+El editor y la prueba funcionan en GitHub Pages sin servidor. Al abrir el editor, la web comprueba la disponibilidad de la API configurada en [deployment.json](deployment.json). Solo muestra el registro y las invitaciones si la API confirma que puede usar las tablas privadas. Si el servicio se recupera, recarga la página para volver a verlos. Las pruebas nunca se envían a la base de datos.
 
 ## Árbol compartido
 
@@ -89,7 +89,7 @@ La API exige el origen configurado en el navegador y valida por separado el form
 1. Crea un proyecto en Prisma con una base PostgreSQL vacía. Aplica una sola vez [la migración](database/001_mytree.sql) con la conexión directa. Usa el mismo rol de la base que ejecutará la aplicación. La función `mytree_private.mytree(text,jsonb)` se ejecuta con los permisos del invocador y las tablas tienen seguridad por filas. No concedas acceso al esquema a usuarios web. Esta migración es para instalaciones nuevas.
 2. En Prisma Compute, guarda la cadena de conexión PostgreSQL con TLS como `DATABASE_URL` en **Production**. Para el tráfico de la aplicación usa la conexión agrupada. No guardes credenciales en Git, en GitHub Pages ni en variables `VITE_*`. Las vistas previas deben usar bases independientes.
 3. Enlaza el proyecto a `LogicGrove/MyTree` con Prisma Builds. En cada actualización de `main`, el servicio usa `npm run build` y `npm start`. Prisma proporciona `PORT`. El origen web permitido es `https://logicgrove.github.io`. Para otro dominio configura `SITE_ORIGIN` con el origen exacto sin ruta.
-4. Una vez verificada la API, pon su origen HTTPS público en `apiOrigin` dentro de [deployment.json](deployment.json), sin barra al final. Ejecuta `npm run pages` y sube la configuración junto con el HTML y los recursos actualizados. La web llama a `POST /rest/v1/rpc/mytree`.
+4. Una vez verificada la API, pon su origen HTTPS público en `apiOrigin` dentro de [deployment.json](deployment.json), sin barra al final. Ejecuta `npm run pages` y sube la configuración junto con el HTML y los recursos actualizados. La web llama a `GET /ready` y a `POST /rest/v1/rpc/mytree`. La primera ruta responde al origen permitido con `{"ready":true}` cuando el servidor tiene disponible la base de datos. El resultado se reutiliza 30 segundos. Tras cambiar variables de entorno, comprueba el despliegue activo.
 5. Crea un árbol de prueba. Abre la invitación en una sesión independiente, cuelga una nota y actualiza la vista privada. Antes de Navidad debe aparecer la bola y quedar bloqueada la lectura.
 
 ### Desarrollo

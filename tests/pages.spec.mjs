@@ -87,6 +87,7 @@ test('Pages calls the configured HTTPS API and keeps both links under /MyTree/',
     const calls = []
     const access = { code: 'ABCDEF123456' }
     let input
+    await page.route('https://mytree.example.org/ready', route => route.fulfill({ json: { ready: true } }))
     await page.route('https://mytree.example.org/rest/v1/rpc/mytree', async route => {
       const request = route.request()
       const { operation, payload } = request.postDataJSON()
@@ -244,5 +245,18 @@ test('immersive zoom returns to the editor and snow respects reduced motion', as
     await page.emulateMedia({reducedMotion:'reduce'})
     await expect(snow).toBeHidden()
     await expect(page.locator('.stars')).toHaveCSS('animation-name','none')
+  })
+})
+
+test('unavailable database leaves the local trial usable and hides account actions', async ({page}) => {
+  await withBuild('https://mytree.example.org', async home => {
+    await page.route('https://mytree.example.org/ready', route => route.fulfill({ json: { ready: false } }))
+    const checked = page.waitForResponse('https://mytree.example.org/ready')
+    await page.goto(home)
+    await checked
+    await expect(page.locator('#create')).toHaveCount(0)
+    await expect(page.locator('#join')).toBeHidden()
+    await page.locator('#trial').click()
+    await expect(page.getByLabel('Tu nombre')).toBeVisible()
   })
 })
