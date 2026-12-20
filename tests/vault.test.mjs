@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { base64url, decodeProtectedHeader } from 'jose'
-import { credentials, makeKeys, openNote, sealNote, unwrap, wrap } from '../src/vault.ts'
+import { credentials, makeKeys, openNote, openSender, sealNote, unwrap, wrap } from '../src/vault.ts'
 
 const code = '123456789ABC'
 const color = 'gold'
@@ -51,6 +51,10 @@ test('notes are bound to the recipient, tree and ornament color and checked for 
   assert.equal(header.alg, 'ECDH-ES')
   assert.equal(header.enc, 'A256GCM')
   assert.equal(header.epk.d, undefined)
+  assert.equal(await openSender(owner.publicKey, owner.d, code, color, header.sender), note.author)
+  await assert.rejects(openSender(other.publicKey, other.d, code, color, header.sender))
+  await assert.rejects(openSender(owner.publicKey, owner.d, code, 'ruby', header.sender))
+  await assert.rejects(openSender(owner.publicKey, owner.d, code, color, envelope))
   assert.notEqual(await sealNote(owner.publicKey, code, color, note), envelope)
   assert.deepEqual(await openNote(owner.publicKey, owner.d, code, color, envelope), note)
   await assert.rejects(openNote(other.publicKey, other.d, code, color, envelope))
@@ -67,7 +71,7 @@ test('public ornament codes preserve private notes and are authenticated when op
     const sealed = await sealNote(publicKey, code, color, note, ornament)
     const header = decodeProtectedHeader(sealed)
     assert.equal(header.ornament, ornament)
-    assert.deepEqual(Object.keys(header).sort(), ['alg', 'enc', 'epk', 'ornament'])
+    assert.deepEqual(Object.keys(header).sort(), ['alg', 'enc', 'epk', 'ornament', 'sender'])
     assert.deepEqual(await openNote(publicKey, d, code, color, sealed), note)
     const parts = sealed.split('.')
     parts[0] = base64url.encode(JSON.stringify({ ...header, ornament: 1 }))

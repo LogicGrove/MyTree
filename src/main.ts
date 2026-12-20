@@ -9,6 +9,7 @@ import { showTreeModel, previewBauble, leaveViewer } from './viewer'
 import { validSecrets } from './vault'
 import { saved, trial } from './trial'
 import { setupGlass } from './glass'
+import { bindSender, hideSender } from './sender'
 import { reveal } from './reveal'
 import { setupLights } from './lights'
 import { storyFile, downloadStory } from './share'
@@ -54,8 +55,8 @@ dialog.addEventListener('close', () => {
 $('#help').onclick = () => {
   modal('Cómo funciona', `
     <ol>
-      ${scene.querySelector('.spatial') ? '<li>Arrastra para girar el árbol. Separa dos dedos para explorar a pantalla completa. El botón con una bola te lleva a la siguiente. Pulsa 360° para centrar el árbol o × para volver.</li>' : '<li>Estás en la vista ilustrada. Para girar el árbol necesitas un navegador con WebGL 2.</li>'}
-      <li>Añade una nota y toca su bola. Acepta el permiso de movimiento si te lo pide. Agita suavemente hasta que salga el papel. Si tu móvil vibra, notarás pulsos cada vez más largos.</li>
+      ${scene.querySelector('.spatial') ? '<li>Arrastra para girar el árbol. Si lo sueltas rápido, seguirá girando hasta que se frene o lo toques. Separa dos dedos para ampliar. El botón con una bola te lleva a la siguiente. Pulsa 360° para centrar el árbol o × para volver.</li>' : '<li>Estás en la vista ilustrada. Para girar el árbol necesitas un navegador con WebGL 2.</li>'}
+      <li>En tu árbol, pasa el ratón sobre una bola o tócala para ver quién la envió. Para abrirla, acepta el permiso de movimiento si te lo pide. Agita suavemente hasta que salga el papel. Si tu móvil vibra, notarás pulsos cada vez más largos.</li>
       <li>Gíralo en horizontal para leer. También puedes pulsar <strong>Abrir sin agitar</strong> y <strong>Desplegar papel</strong>.</li>${sharing ? '<li>Para recibir mensajes, crea un árbol compartido. Guarda el enlace privado y envía solo la invitación. Las notas se abren el 25 de diciembre y el árbol enciende sus luces automáticamente.</li>' : ''}
     </ol>
     <div class="light-help">
@@ -69,6 +70,7 @@ $('#help').onclick = () => {
 }
 
 function modal(title: string, html: string) {
+  hideSender()
   activeModal.abort()
   activeModal = new AbortController()
   $('[role=alert]').textContent = ''
@@ -338,6 +340,7 @@ function write(code: string, author = '', publicKey?: string) {
     form(testing ? 'Añade una nota' : 'Escribe tu mensaje', `
       <div class="chosen">${ornamentArt(color,ornament,'chosen')}<button type="button" class="secondary" id="edit-ball">Editar bola</button></div>
       ${nameField}
+      ${testing ? '' : '<p class="sender-hint">Quien creó el árbol podrá ver tu nombre al recibir la bola. Tu mensaje seguirá cerrado hasta Navidad.</p>'}
       <label>Tu mensaje<textarea name="message" rows="4" required maxlength="600" placeholder="Esta Navidad te deseo…"></textarea></label>`,
     'Colgar en el árbol', async data => {
       const note = { author: String(data.get('person')), message: String(data.get('message')) }
@@ -391,15 +394,18 @@ function showTree(access: Access, data: Tree) {
   const focusNew = page === Infinity
   page = Math.min(page, last)
   const items = data.items.slice(page*pageSize, (page+1)*pageSize)
+  hideSender()
   showTreeModel(scene, items, owner, data.design, focusNew, data.items)
   scene.querySelectorAll<HTMLButtonElement>('button.ornament').forEach((ball, i) => {
+    const item = items[i]
+    const showSender = bindSender(ball, access, data, item)
     ball.onclick = () => {
       if (!data.open) {
         modal('Una sorpresa de Navidad', '<p id="locked"></p>')
+        showSender()
         $('#locked').textContent = `Se abre el ${date}.`
         return
       }
-      const item = items[i]
       const read = async (signal: AbortSignal) => {
         const note = testing ? trial.read(item.id) : await api.read(access, item, data.publicKey!)
         if (signal.aborted || !dialog.open) return
@@ -419,6 +425,7 @@ function showTree(access: Access, data: Tree) {
           })
       }
       reveal(item, modal, read)
+      showSender()
       previewBauble(i, activeModal.signal)
     }
   })
@@ -452,6 +459,7 @@ function showTree(access: Access, data: Tree) {
 }
 
 async function render() {
+  hideSender()
   const current = ++revision
   const path = location.hash.slice(1)
   document.body.classList.toggle('editing', !path)

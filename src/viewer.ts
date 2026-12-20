@@ -1,3 +1,4 @@
+import { Momentum } from './momentum'
 import { compact, flatOrbit, paintBackdrop, turnBackdrop } from './backdrop'
 import * as T from 'three'
 import { makeBauble } from './baubles'
@@ -41,7 +42,8 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   const eye = new T.Vector3()
   const point = new T.Vector3()
 
-  function render() {
+  const spin = new Momentum()
+  function render(now = performance.now()) {
     frame = 0
     if (!canvas.isConnected || context.isContextLost()) return
     width = canvas.clientWidth
@@ -50,6 +52,11 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     const dpr = Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 2, (compact ? 850 : 1500)/Math.max(width,height))
     const w = Math.round(width*dpr), h = Math.round(height*dpr)
     if (canvas.width!==w || canvas.height!==h) renderer.setSize(w,h,false)
+    if (spin.active) {
+      angle = (angle + spin.step(now)) % (2*pi)
+      root.toggleAttribute('data-spinning', spin.active)
+      if (spin.active) draw()
+    }
     camera.aspect = w/h
     const distance = Math.max(3.83,2.50/camera.aspect)/Math.tan(pi/12)/zoom
     camera.position.set(distance*Math.sin(angle),eyeHeight,distance*Math.cos(angle))
@@ -99,6 +106,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   }).observe(canvas)
   canvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault()
+    stopSpin()
     input.abort()
     root.classList.remove('spatial')
     flatOrbit(root)
@@ -113,12 +121,17 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   canvas.addEventListener('webglcontextrestored',()=>{
     canvas.hidden=tools.hidden=false
     root.classList.remove('flat')
-    root.onpointerdown=root.onpointermove=root.onlostpointercapture=null
+    root.onpointerdown=root.onpointermove=root.onpointerup=root.onpointercancel=root.onlostpointercapture=null
     root.classList.add('spatial')
     gestures()
     draw()
   })
+  function stopSpin() {
+    spin.stop()
+    root.removeAttribute('data-spinning')
+  }
   function reset() {
+    stopSpin()
     angle=0
     zoom=1
     focus=3.00
@@ -138,6 +151,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     else if (zoom===1 && expanded==='auto' && !pointers.size) setExpanded('none')
   }
   function magnify(ratio:number, y=0) {
+    stopSpin()
     const before = zoom
     zoom = clamp(zoom*ratio,1,2.6)
     if (zoom<1.015) zoom=1
@@ -146,6 +160,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     draw()
   }
   function setExpanded(mode: typeof expanded) {
+    stopSpin()
     expanded=mode
     const open=mode!=='none'
     document.body.classList.toggle('explore',open)
@@ -171,6 +186,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   closer.onclick=()=>magnify(1.3)
   center.onclick=reset
   function aim(i:number) {
+    stopSpin()
     const p = balls.children[i].position
     angle=Math.atan2(p.x,p.z)
     focus=p.y
@@ -181,6 +197,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   }
   next.onclick=()=>aim((index+1)%balls.children.length)
   canvas.onkeydown=e=>{
+    stopSpin()
     const commands: Record<string,()=>void> = {
       ArrowRight:()=>move(-canvas.clientWidth/12,0), ArrowLeft:()=>move(canvas.clientWidth/12,0),
       ArrowUp:()=>move(0,canvas.clientHeight/18), ArrowDown:()=>move(0,-canvas.clientHeight/18),
@@ -190,9 +207,10 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   }
   const pointers = new Map<number,T.Vector2>()
   let dragged = false
-  let travel = 0
+  let travel = 0, multi = false
   let input = new AbortController()
   function gestures() {
+    stopSpin()
     input.abort()
     pointers.clear()
     input = new AbortController()
@@ -205,11 +223,12 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     },{passive:false,signal})
     root.addEventListener('pointerdown',e=>{
       if(e.button!==0) return
-      if(!pointers.size) { dragged=false; travel=0 }
+      stopSpin()
+      if(!pointers.size) { dragged=false; travel=0; multi=false; spin.start(e) }
       const target = e.target as HTMLElement
       target.setPointerCapture(e.pointerId)
       pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
-      if(pointers.size>1) dragged=true
+      if(pointers.size>1) dragged=multi=true
     },{signal})
     root.addEventListener('pointermove',e=>{
       const previous=pointers.get(e.pointerId)
@@ -217,6 +236,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
       const dx=e.clientX-previous.x, dy=e.clientY-previous.y
       travel+=Math.hypot(dx,dy)
       if(travel>6) dragged=true
+      if(pointers.size===1) spin.sample(e,canvas.clientWidth)
       if(pointers.size===2) {
         const other = [...pointers.values()].find(p=>p!==previous)!
         const length = other.distanceTo(previous)
@@ -236,7 +256,11 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     },{signal})
     for (const type of ['pointerup','pointercancel','lostpointercapture'] as const) {
       root.addEventListener(type,e=>{
-        pointers.delete(e.pointerId)
+        if (!pointers.delete(e.pointerId)) return
+        if (!pointers.size && type==='pointerup' && dragged && !multi && spin.release(e)) {
+          root.setAttribute('data-spinning','')
+          draw()
+        } else stopSpin()
         if (!pointers.size) syncExpansion()
       },{signal})
     }

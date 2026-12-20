@@ -268,3 +268,37 @@ test('unavailable database leaves the local trial usable and hides account actio
   })
 })
 
+
+test('fast flick coasts and the next touch stops it without opening a note', async ({page}) => {
+  await withBuild('', async url => {
+    await page.goto(url)
+    const canvas = page.locator('.tree > canvas')
+    await expect(canvas).toHaveAttribute('data-azimuth','0')
+    // Dispatch a fixed-speed gesture independently of the test GPU's frame rate.
+    await canvas.evaluate(el => {
+      const root = el.parentElement
+      const start = performance.now()
+      const fire = (type, x, ms) => {
+        const e = new PointerEvent(type, { bubbles:true, pointerId:41, pointerType:'touch', clientX:x, clientY:90 })
+        Object.defineProperty(e, 'timeStamp', { value:start+ms })
+        el.dispatchEvent(e)
+      }
+      el.setPointerCapture = () => {}
+      fire('pointerdown', 80, 0)
+      fire('pointermove', 120, 25)
+      fire('pointermove', 160, 50)
+      fire('pointerup', 160, 52)
+      delete el.setPointerCapture
+      if (!root.hasAttribute('data-spinning')) throw new Error('No momentum on release')
+    })
+    await expect(canvas).not.toHaveAttribute('data-azimuth','0')
+    const after = await canvas.getAttribute('data-azimuth')
+    await expect(canvas).not.toHaveAttribute('data-azimuth',after)
+    await canvas.tap()
+    await expect(page.locator('[data-spinning]')).toHaveCount(0)
+    const stopped = await canvas.getAttribute('data-azimuth')
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await expect(canvas).toHaveAttribute('data-azimuth',stopped)
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+  })
+})

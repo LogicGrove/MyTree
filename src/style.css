@@ -458,3 +458,14 @@ dialog:has(#sample) { width:min(430px,94vw); max-height:96dvh }
   dialog:has(#sample) #content { gap:6px }
   #sample svg { height:76px }
 }
+
+#sender-tip {
+  position: fixed; z-index: 10000; pointer-events: none;
+  padding: .5rem .9rem; max-width: min(17rem, calc(100vw - 16px));
+  border: 1px solid #ffe6bc52; border-radius: 16px; background: #211a37f5;
+  color: #ffebc5; font-weight: 800; text-align: center; overflow-wrap: anywhere;
+  box-shadow: 0 6px 24px #10092555;
+}
+dialog .sender-name { color: #ffe2aa; font-size: 1.15rem; font-weight: 800; margin-top: -.35rem }
+dialog .sender-hint { font-size: .86rem; line-height: 1.35; margin-top: -.45rem }
+.tree[data-spinning] button.ornament:hover { box-shadow: none }

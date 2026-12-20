@@ -1,7 +1,7 @@
 import { credentials, makeKeys, openNote, publicPattern, sealNote, unwrap, validOrnament, wrap } from './vault'
 
 export type Access = { code: string; key?: string; d?: string }
-export type Ornament = { id: string; color: 'ruby' | 'gold' | 'ice' | 'rose'; ornament?: number }
+export type Ornament = { id: string; color: 'ruby' | 'gold' | 'ice' | 'rose'; ornament?: number; sender?: string }
 export type Tree = { publicKey?: string; design: number; name: string; opensAt: string; zone: string; open: boolean; items: Ornament[] }
 export type Note = { author: string; message: string }
 

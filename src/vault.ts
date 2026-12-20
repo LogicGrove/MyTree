@@ -35,18 +35,33 @@ export const validOrnament = (value: unknown): value is number =>
 export async function sealNote(publicKey: string, code: string, color: string, note: Note, ornament?: number) {
   if (!validNote(note)) throw new Error('Escribe tu nombre y un mensaje.')
   if (ornament !== undefined && !validOrnament(ornament)) throw new Error('Adorno no válido.')
-  const bytes = json({ code, color, author: note.author.trim(), message: note.message.trim() })
-  // Only the visual preset is public. The recipient authenticates the
-  // protected header along with the ciphertext when opening the note.
-  return new CompactEncrypt(bytes).setProtectedHeader({ alg: 'ECDH-ES', enc: 'A256GCM', ornament })
-    .encrypt(recipient(publicKey))
+  const key = recipient(publicKey)
+  const header = { alg: 'ECDH-ES', enc: 'A256GCM' }
+  const label = { code, color, author: note.author.trim() }
+  // The owner can open the separate label while SQL still withholds the note.
+  const sender = await new CompactEncrypt(json(label)).setProtectedHeader(header).encrypt(key)
+  const bytes = json({ ...label, message: note.message.trim() })
+  const envelope = await new CompactEncrypt(bytes).setProtectedHeader({ ...header, ornament, sender }).encrypt(key)
+  if (envelope.length > 6000) throw new Error('El mensaje ocupa demasiado. Prueba a acortarlo.')
+  return envelope
 }
 
-export async function openNote(publicKey: string, d: string, code: string, color: string, envelope: string): Promise<Note> {
+async function decrypt(publicKey: string, d: string, envelope: string) {
   const { plaintext } = await compactDecrypt(envelope, { ...recipient(publicKey), d }, {
     keyManagementAlgorithms: ['ECDH-ES'], contentEncryptionAlgorithms: ['A256GCM'],
   })
-  const note = decode(plaintext)
+  return decode(plaintext)
+}
+
+export async function openSender(publicKey: string, d: string, code: string, color: string, sender: string): Promise<string> {
+  const label = await decrypt(publicKey, d, sender)
+  if (label?.code !== code || label.color !== color || typeof label.author !== 'string' ||
+      !label.author.trim() || label.author.length > 32 || 'message' in label) throw new Error('Nombre no válido.')
+  return label.author.trim()
+}
+
+export async function openNote(publicKey: string, d: string, code: string, color: string, envelope: string): Promise<Note> {
+  const note = await decrypt(publicKey, d, envelope)
   if (!validNote(note) || note.code !== code || note.color !== color) throw new Error('Nota no válida.')
   return { author: note.author, message: note.message }
 }

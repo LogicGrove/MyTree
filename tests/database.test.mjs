@@ -185,3 +185,20 @@ test('only the creator chooses the shared design and new trees have no notes', a
   }
 })
 
+
+test('only the authenticated owner receives the encrypted sender while the letter is locked', async () => {
+  const { sealNote } = await import('../src/vault.ts')
+  const { code, key } = await create()
+  await db.query("update mytree_private.trees set opens_at=now()+interval '1 day' where code=$1", [code])
+  const envelope = await sealNote(publicKey, code, 'ice', note, 18)
+  await rpc('send', { code, color: 'ice', envelope })
+  const guest = await rpc('view', { code })
+  const owner = await rpc('view', { code, key })
+  const { sender, ...rest } = owner.items[0]
+  assert.equal(typeof sender, 'string')
+  assert.deepEqual(rest, guest.items[0])
+  assert.equal(rest.ornament, 18)
+  assert.equal(JSON.stringify(owner).includes(note.message), false)
+  await assert.rejects(rpc('view', { code, key: crypto.randomUUID() }), /denied/)
+  await assert.rejects(rpc('read', { code, key, id: rest.id }), /locked/)
+})
