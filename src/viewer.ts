@@ -1,7 +1,5 @@
-import { compact, flatOrbit, orbitRoom } from './room'
+import { compact, flatOrbit, paintBackdrop, turnBackdrop } from './backdrop'
 import * as T from 'three'
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
-import roomHDR from './chalet-light.hdr?url'
 import { makeBauble } from './baubles'
 import { makeFir } from './fir'
 import { decorations, studio } from './decor'
@@ -37,14 +35,6 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
   let markers: HTMLElement[] = []
   let angle = 0, zoom = 1, focus = 3.00
   const eyeHeight = 3.35
-  // World-relative reflection orientation: room u=.5 faces -Z.
-  scene.environmentRotation.y = pi/2
-  new HDRLoader().load(roomHDR, texture => {
-    texture.mapping = T.EquirectangularReflectionMapping
-    scene.environment = texture
-    canvas.dataset.environment = "hdr"
-    draw()
-  }, undefined, () => { canvas.dataset.environment = "unavailable" })
   let expanded: 'none' | 'auto' | 'manual' = 'none'
   let design = 0, index = 0, frame = 0
   let width = 0, height = 0
@@ -66,7 +56,7 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
     camera.lookAt(0,focus,0)
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
-    orbitRoom(angle)
+    turnBackdrop(angle)
     canvas.dataset.elevation = String(Math.round(Math.atan2(eyeHeight-3.00,distance)*180/pi))
     canvas.dataset.eyeHeight = String(eyeHeight)
     canvas.dataset.azimuth = String(Math.round(angle*180/pi))
@@ -345,7 +335,8 @@ function createViewer(canvas: HTMLCanvasElement, context: WebGL2RenderingContext
 }
 
 let viewer: ReturnType<typeof createViewer> | null | undefined
-export function showTreeModel(host:HTMLElement,items:Ornament[],interactive:boolean,design=0,focusNew=false) {
+export function showTreeModel(host:HTMLElement,items:Ornament[],interactive:boolean,design=0,focusNew=false, paletteItems: readonly Ornament[] = items) {
+  paintBackdrop(paletteItems, design)
   host.innerHTML=tree(items,interactive,design)
   const root=host.querySelector<HTMLElement>('.tree')!
   try {

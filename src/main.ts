@@ -4,7 +4,6 @@ import '@fontsource-variable/nunito-sans'
 import './style.css'
 import { api, ready, configured, local, type Ornament, type Access, type Tree } from './api'
 import { ornamentArt } from './ornaments'
-import { setupRoom } from './room'
 import { topperIcon, pageSize } from './art'
 import { showTreeModel, previewBauble, leaveViewer } from './viewer'
 import { validSecrets } from './vault'
@@ -42,7 +41,6 @@ const link = (fragment: string) => {
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Inténtalo de nuevo.'
 
-setupRoom($('#landscape'))
 setupGlass()
 const updateLights = setupLights($<HTMLButtonElement>('#lights'))
 $('.close').onclick = () => dialog.close()
@@ -393,7 +391,7 @@ function showTree(access: Access, data: Tree) {
   const focusNew = page === Infinity
   page = Math.min(page, last)
   const items = data.items.slice(page*pageSize, (page+1)*pageSize)
-  showTreeModel(scene, items, owner, data.design, focusNew)
+  showTreeModel(scene, items, owner, data.design, focusNew, data.items)
   scene.querySelectorAll<HTMLButtonElement>('button.ornament').forEach((ball, i) => {
     ball.onclick = () => {
       if (!data.open) {

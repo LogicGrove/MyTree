@@ -63,8 +63,8 @@ export function decorations(compact = false) {
     group.add(trim)
   }
   const map = glowMap()
-  // The foot rests directly on the room floor. Two soft contact shadows
-  // blend the stand into the photographic background without a floating disc.
+  // Two soft contact shadows ground the stand. They
+  // remain visible against the abstract background.
   for (const [w,d,opacity,y] of [[4.5,3.8,.38,-.035],[2.25,2.1,.9,-.012]]) {
     const shadow = new T.Mesh(new T.PlaneGeometry(w,d),
       new T.MeshBasicMaterial({map,transparent:true,color:0x160d08,depthWrite:false,opacity}))
@@ -121,9 +121,28 @@ export function decorations(compact = false) {
   } }
 }
 
-// Direct fill complements the photographic environment lighting and keeps
-// the branches readable on dark displays while the HDRI loads.
+// A small procedural reflection map gives lacquer and metals soft highlights.
 export function studio(scene:T.Scene) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 64
+  const context = canvas.getContext('2d')
+  if (context) {
+    context.fillStyle = '#211c34'
+    context.fillRect(0,0,128,64)
+    for (const [x,y,r] of [[37,21,25],[103,30,17]]) {
+      const light = context.createRadialGradient(x,y,0,x,y,r)
+      light.addColorStop(0,'#fff5dc')
+      light.addColorStop(.42,'#e1c9a8')
+      light.addColorStop(1,'#e1c9a800')
+      context.fillStyle = light
+      context.fillRect(x-r,y-r,r*2,r*2)
+    }
+    const environment = new T.CanvasTexture(canvas)
+    environment.colorSpace = T.SRGBColorSpace
+    environment.mapping = T.EquirectangularReflectionMapping
+    scene.environment = environment
+  }
   scene.environmentIntensity=.78
   scene.add(new T.HemisphereLight(0xffe6ce,0x897566,.65))
   for (const [x,y,z,color,intensity] of [[-4,8,6,0xffe6c4,1.3],[4,2,2,0xffddbc,.6],[1,4,-5,0xffe3af,1.6]]) {

@@ -111,12 +111,11 @@ test('Pages shares the public preview and keeps the private key under /MyTree/',
   })
 })
 
-test('3D view rotates and zooms at fixed eye height with HDR reflections', async ({ page }) => {
+test('3D view rotates and zooms at fixed eye height', async ({ page }) => {
   await withBuild('', async url => {
     await page.goto(url)
     const canvas = page.locator('.tree > canvas')
     await expect(canvas).toBeVisible({ timeout: 15000 })
-    await expect(canvas).toHaveAttribute('data-environment','hdr',{timeout:15000})
     await canvas.focus()
     const initial = await canvas.getAttribute('data-azimuth')
     await canvas.press('ArrowRight')
@@ -210,24 +209,18 @@ test('dragging a ball rotates the tree, pinch zooms, and pagination brings the n
   })
 })
 
-test('immersive zoom returns to the editor and panorama respects reduced motion', async ({ page }) => {
+test('immersive zoom returns to the editor and gradient background respects reduced motion', async ({ page }) => {
   await withBuild('', async url => {
     await page.setViewportSize({width:360,height:660})
     await page.goto(url)
     const canvas=page.locator('.tree canvas')
     await expect(canvas).toBeVisible()
-    const room=page.locator('.room')
-    await expect(room.locator('canvas')).toBeVisible()
-    // Isolate the wallpaper from the foreground to compare the actual projection.
-    await page.addStyleTag({content:'header, main { visibility:hidden }'})
-    const position=()=>room.screenshot()
-    await page.evaluate(()=>document.fonts.ready)
-    await room.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)))
+    const background=page.locator('#landscape')
+    const position=()=>background.evaluate(el=>el.style.getPropertyValue('--drift-x'))
     const start=await position()
     const turn=()=>canvas.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'})))
     await turn()
-    await expect.poll(async()=>start.equals(await position())).toBe(false)
-    await page.addStyleTag({content:'header, main { visibility:visible }'})
+    await expect.poll(position).not.toBe(start)
 
     await page.getByRole('button',{name:'Acercar'}).click()
     await expect(page.locator('.panel')).toBeHidden()
@@ -254,11 +247,10 @@ test('immersive zoom returns to the editor and panorama respects reduced motion'
     await expect(page.locator('.panel')).toBeVisible()
 
     await page.emulateMedia({reducedMotion:'reduce'})
-    await page.addStyleTag({content:'header, main { visibility:hidden }'})
-    const still=await position()
+    await expect.poll(position).toBe('0%')
     await turn()
     await expect(canvas).not.toHaveAttribute('data-azimuth','0')
-    expect(still.equals(await position())).toBe(true)
+    expect(await position()).toBe('0%')
 
   })
 })
