@@ -160,3 +160,12 @@ test('PostgreSQL always verifies TLS, independent of DSN options', async () => {
   }
 })
 
+
+test('sender labels must be separate encrypted values without nested headers', async () => {
+  const seal = sender => new CompactEncrypt(new Uint8Array(80))
+    .setProtectedHeader({ alg: 'ECDH-ES', enc: 'A256GCM', sender }).encrypt(publicKey)
+  for (const [sender, status] of [[envelope, 200], ['Inés', 400], [wrapped, 400], [await seal(envelope), 400]]) {
+    const payload = { ...send, envelope: await seal(sender) }
+    assert.equal((await post({ operation: 'send', payload })).status, status)
+  }
+})

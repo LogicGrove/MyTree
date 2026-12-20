@@ -2,8 +2,9 @@ import { decodeProtectedHeader } from 'jose'
 
 export const validOrnament = value => Number.isInteger(value) && value >= 0 && value <= 26
 
-// Keep the stored envelopes and old SQL contract unchanged. Only the public
-// preset may be sent to a viewer. The owner authenticates it on decryption.
+export const maxHeader = 1500
+// SQL verifies the owner key before returning a private view. Never include
+// even the encrypted sender label in public views or link previews.
 const view = `select mytree_private.mytree('view', $1::jsonb) as data,
   (select jsonb_object_agg(id, split_part(envelope, '.', 1))
      from mytree_private.messages where tree_code = ($1::jsonb ->> 'code')) as headers`
@@ -18,10 +19,11 @@ export async function queryTree(db, operation, payload) {
   const { data, headers } = rows[0]
   for (const item of data.items) {
     const encoded = headers?.[item.id]
-    if (!encoded || encoded.length > 512) continue
+    if (!encoded || encoded.length > maxHeader) continue
     try {
-      const { ornament } = decodeProtectedHeader({ protected: encoded })
+      const { ornament, sender } = decodeProtectedHeader({ protected: encoded })
       if (validOrnament(ornament)) item.ornament = ornament
+      if (payload.key && typeof sender === 'string' && sender.length <= 800) item.sender = sender
     } catch { /* A damaged header should not prevent loading the whole tree. */ }
   }
   return data

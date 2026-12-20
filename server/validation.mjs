@@ -1,6 +1,6 @@
 import { createPublicKey } from 'node:crypto'
 import { decodeProtectedHeader } from 'jose'
-import { validOrnament } from './ornament.mjs'
+import { maxHeader, validOrnament } from './ornament.mjs'
 
 const matches = (value, pattern) => typeof value === 'string' && pattern.test(value)
 const uuid = value => matches(value, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
@@ -20,16 +20,20 @@ function validPublicKey(key) {
 
 // Check the transport format without access to the owner's decryption key.
 // Only the recipient can authenticate the ciphertext and validate its contents.
-function validEnvelope(value, algorithm) {
+function validEnvelope(value, algorithm, label = false) {
   const note = algorithm === 'ECDH-ES'
-  if (typeof value !== 'string' || value.length < (note ? 200 : 100) || value.length > (note ? 6000 : 800) ||
-      !/^[a-zA-Z0-9_-]{1,512}\.\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{22}$/.test(value)) return false
+  if (typeof value !== 'string' || value.length < (note ? 200 : 100) || value.length > (note && !label ? 6000 : 800) ||
+      value.indexOf('.') > (note && !label ? maxHeader : 512) ||
+      !/^[a-zA-Z0-9_-]+\.\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]{22}$/.test(value)) return false
   try {
     const header = decodeProtectedHeader(value)
     if (header.enc !== 'A256GCM' || header.alg !== algorithm) return false
-    return note ? only(header, 'alg', 'enc', 'epk', 'ornament') && validPublicKey(header.epk)
-        && (!('ornament' in header) || validOrnament(header.ornament))
-      : only(header, 'alg', 'enc')
+    if (!note) return only(header, 'alg', 'enc')
+    if (!validPublicKey(header.epk)) return false
+    if (label) return only(header, 'alg', 'enc', 'epk')
+    return only(header, 'alg', 'enc', 'epk', 'ornament', 'sender')
+      && (!('ornament' in header) || validOrnament(header.ornament))
+      && (!('sender' in header) || validEnvelope(header.sender, algorithm, true))
   } catch { return false }
 }
 
