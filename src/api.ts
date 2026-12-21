@@ -11,13 +11,16 @@ export const configured = local || Boolean(url)
 
 export async function ready(): Promise<boolean> {
   if (!url) return local
+  const abort = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = setTimeout(() => abort?.abort(), 12000)
   try {
     const response = await fetch(url + '/ready', {
       credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(12000),
+      signal: abort?.signal,
     })
     return response.ok && (await response.json()).ready === true
   } catch { return false }
+  finally { clearTimeout(timer) }
 }
 
 const errors = new Map([

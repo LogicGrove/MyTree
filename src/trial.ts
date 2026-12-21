@@ -1,5 +1,5 @@
 import type { Note, Ornament, Tree } from './api'
-import { validOrnament } from './vault'
+import { randomId, validOrnament } from './vault'
 
 // Trial data never uses a real tree code, key or network request.
 type Draft = { name: string; design: number; items: (Note & Ornament)[] }
@@ -44,7 +44,7 @@ export const trial = {
     if (!note.author.trim() || !note.message.trim()) throw new Error('Escribe tu nombre y un mensaje.')
     if (ornament !== undefined && !validOrnament(ornament)) throw new Error('Adorno no válido.')
     const draft = current()
-    draft.items.push({ id: crypto.randomUUID(), ...note, color, ornament })
+    draft.items.push({ id: randomId(), ...note, color, ornament })
     save(draft)
   },
   read(id: string) {

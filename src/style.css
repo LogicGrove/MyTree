@@ -65,7 +65,7 @@ h1.error { font-size: 2rem }
 nav { display: flex; gap: 16px; align-items: center; justify-content: center }
 nav button { width: 44px; background: #241a4780; font-size: 1.5rem }
 .scene { grid-area: 1/1; display: grid; place-items: center; min-width: 0 }
-.tree { width: min(100%,68svh); aspect-ratio: 5/6; position: relative; isolation: isolate }
+.tree { width: 90%; width: min(100%,68svh); aspect-ratio: 5/6; position: relative; isolation: isolate }
 .tree > svg { width: 100%; display: block; overflow: visible }
 .halo { opacity: 0; transition: opacity .5s }
 #landscape { transition: filter .6s }
@@ -122,7 +122,7 @@ button.ornament:hover span { scale: 1.12 }
 
 dialog {
   color: white; background-color: #17103788; padding: 2rem; width: min(420px, 94vw);
-  border-radius: 28px; max-height: 91dvh; text-align: left; overscroll-behavior: contain;
+  border-radius: 28px; max-height: 91vh; max-height: 91dvh; overflow-y:auto; text-align: left; overscroll-behavior: contain;
 }
 dialog::backdrop { background: #0e092b99 }
 .close {
@@ -153,13 +153,13 @@ hr { border: 0; background: #fff3; height: 1px; margin: 3px 0 }
 fieldset { margin: 0; padding: 0; border: none }
 .shade { display: inline-grid; margin: 6px 10px 0 0; place-items: center; position: relative; width: 48px; height: 48px; border-radius: 50%; cursor: pointer }
 .shade input { position: absolute; z-index: 1; height: 100%; opacity: 0; inset: 0; cursor: pointer; margin: 0 }
-.shade:has(:checked) { outline: 2px solid #fff }
+.shade input:checked + span { box-shadow: 0 0 0 3px #332938, 0 0 0 5px white }
 .shade:focus-within { outline: 3px solid #ffdc80; outline-offset: 1px }
 .light-help { display: grid; gap: .55rem; background: #100e332e; border: 1px solid #fff3; border-radius: 20px; padding: 1rem }
 #light-info, .step { color: #a4fbe0; font-size: .88rem; font-weight: 800 }
-dialog:has(.unwrap) { text-align: center }
-dialog:has(.unwrap) h2 { margin: 0 16px }
-dialog:has(.unwrap) #content { gap: 7px }
+dialog.unwrapping { text-align: center }
+dialog.unwrapping h2 { margin: 0 16px }
+dialog.unwrapping #content { gap: 7px }
 .unwrap { display: grid; gap: 15px; justify-items: center }
 .unwrap p { text-wrap: balance; min-height: 2.9em }
 .unwrap button { width: 100%; min-height: 48px }
@@ -193,7 +193,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg,#6ce6d0,#fdf5ae)
 .folded span { display: grid; place-items: center; color: #fff3c7; background: radial-gradient(at 25% 20%,#f17e7f,#8c193f); border: 3px double #ffb4a1; border-radius: 50%; width: 38px; height: 38px; box-shadow: 0 2px 6px #60243655; font-size: 1.4rem }
 @keyframes release { from { scale: .3; rotate: 20deg; translate: 0 30px; opacity: 0 } }
 @media (max-height: 520px) and (orientation: landscape) {
-  dialog:has(.unwrap) { width: min(94vw,560px); padding: 20px }
+  dialog.unwrapping { width: min(94vw,560px); padding: 20px }
   .unwrap { grid-template-columns: 39% 1fr; gap: 10px; align-items: center }
   .unwrap .step { grid-column: 2 }
   .orbit, .folded { grid-column: 1; grid-row: 1 / span 4; margin: 0; max-width: 100% }
@@ -349,7 +349,7 @@ body.explore .scene .tree.spatial { width: 100%; height: 100%; min-width: 0; min
 }
 @media (forced-colors: active) {
   .options span, .shade span { forced-color-adjust: none }
-  .options input:checked + span, .shade:has(:checked) { outline-color: CanvasText }
+  .options input:checked + span, .shade input:checked + span { outline-color: CanvasText }
   .options input:focus-visible + span, .shade:focus-within { outline-color: Highlight }
   .group-1 svg { fill: CanvasText }
 }
@@ -363,7 +363,7 @@ body.explore .scene .tree.spatial { width: 100%; height: 100%; min-width: 0; min
 /* Overlapping pools of colour keep the tree and text readable at every angle. */
 #landscape {
   position: fixed;
-  inset: 0;
+  top:0; bottom:0; left:0; right:0;
   overflow: hidden;
   pointer-events: none;
   z-index: -1;
@@ -398,31 +398,31 @@ dialog::backdrop { background:#0b0a10a6 }
 .spatial .ornament .ornament-art { display:none }
 .orbit .ornament-art { height:130px; transform:rotate(var(--tilt,0deg)); transform-origin:50% 0 }
 #sample { display:grid; place-items:center; background:radial-gradient(closest-side,#ffc27530,transparent) }
-#sample svg { height:clamp(82px,18dvh,165px); filter:drop-shadow(0 8px 10px #0f090979) }
+#sample svg { height:104px; height:clamp(82px,18dvh,165px); filter:drop-shadow(0 8px 10px #0f090979) }
 .chosen { display:flex; gap:18px; align-items:center }
 .chosen svg { height:66px }
 .chosen button { padding:8px 18px; font-size:.91rem }
-dialog:has(#sample) #content { gap:clamp(8px,1.8dvh,14px) }
-dialog:has(#sample) h2 { margin-bottom:0 }
-.colors { display:flex; align-items:center; justify-content:space-between }
+dialog.customizing #content { gap:clamp(8px,1.8dvh,14px) }
+dialog.customizing h2 { margin-bottom:0 }
+.colors div { display:flex; align-items:center; justify-content:space-around }
 .colors legend { float:left; line-height:48px }
 .colors .shade { margin:0; width:44px; height:44px }
 .segments div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-top:4px }
 .segments label { position:relative }
 .segments input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer }
-.segments span { display:grid; place-items:center; border-radius:14px; min-height:44px; border:1px solid #fff3; background:#120f173b; font-size:clamp(.79rem,3.8vw,.9rem) }
+.segments span { font-size:.8rem; display:grid; place-items:center; border-radius:14px; min-height:44px; border:1px solid #fff3; background:#120f173b; font-size:clamp(.79rem,3.8vw,.9rem) }
 .segments input:checked + span { background:#ffdf9924; border-color:#ffd693; color:#ffe3ab }
 .segments input:focus-visible + span { outline:2px solid #fff; outline-offset:1px }
 #compose { margin-top:6px }
-dialog:has(#sample) { width:min(430px,94vw); max-height:96dvh }
+dialog.customizing { width:min(430px,94vw); max-height:96dvh }
 @media (max-width:800px), (orientation:portrait), (max-height:520px) {
 
   .guest:not(.explore) { min-height:100dvh }
   .guest header, .guest:not(.explore) .view-tools { display:none }
   .guest:not(.explore) main {
-    width:100%; margin:0; padding:max(16px,env(safe-area-inset-top)) 0 max(18px,env(safe-area-inset-bottom));
+    width:100%; margin:0; padding:16px 0 18px; padding:max(16px,env(safe-area-inset-top)) 0 max(18px,env(safe-area-inset-bottom));
     display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; gap:0;
-    height:100dvh; min-height:450px; align-items:center; justify-items:center;
+    height:100vh; height:100dvh; min-height:450px; align-items:center; justify-items:center;
   }
   .guest main .panel { display:contents }
   .guest .intro { grid-area:1/1; text-align:center; width:96%; text-shadow:0 2px 12px #160903; display:flex; flex-direction:column-reverse; gap:4px }
@@ -433,20 +433,21 @@ dialog:has(#sample) { width:min(430px,94vw); max-height:96dvh }
   .guest .intro h1 br { display:none }
   .guest .intro h1 em { margin-left:.2em }
   .guest:not(.explore) .scene { grid-area:2/1; height:100%; width:100%; position:relative; top:0; display:grid; place-items:center; grid-template:100% / 100%; container-type:size }
-  body.guest:not(.explore) .scene .tree { min-width:0; max-width:100%; width:min(100%,83cqh) }
+  body.guest:not(.explore) .scene .tree { min-width:0; max-width:100%; width: min(94vw,calc((100vh - 230px)*.83)); width:min(100%,83cqh) }
   body.guest:not(.explore) .scene .tree.spatial { width:100%; height:100%; max-width:none; aspect-ratio:auto }
-  .guest .actions { grid-area:3/1; margin:0; width:min(90%,420px); gap:10px }
+  .guest .actions { grid-area:3/1; margin:0; width:90%; width:min(90%,420px); gap:10px }
   .guest .actions > * { min-height:50px; font-size:1rem }
   .guest .actions .secondary { background-color:#171218c9 }
 }
 @media (max-height:520px) and (orientation:landscape) {
   .guest:not(.explore) main { grid-template-columns:50% 50%; grid-template-rows:1fr 1fr; min-height:275px; gap:0; padding:8px 0 }
   .guest:not(.explore) .scene { grid-area:1/1/3/2 }
+  body.guest:not(.explore) .scene .tree.flat { width: 96%; max-width: 76vh }
   .guest .intro { grid-area:1/2; align-self:end; margin-bottom:12px }
   .guest .actions { grid-area:2/2; align-self:start }
   .guest .intro h1 { font-size:1.75rem }
-  dialog:has(#sample) { width:min(92vw,625px); padding:16px 24px }
-  dialog:has(#sample) #content { display:grid; grid-template-columns:40% 1fr; gap:6px 16px; align-items:center }
+  dialog.customizing { width:min(92vw,625px); padding:16px 24px }
+  dialog.customizing #content { display:grid; grid-template-columns:40% 1fr; gap:6px 16px; align-items:center }
   #sample { grid-area:2/1/4/2 }
   #sample svg { height:95px }
   .colors { grid-area:4/1 }
@@ -454,8 +455,8 @@ dialog:has(#sample) { width:min(430px,94vw); max-height:96dvh }
   #compose { grid-column:2; margin-top:0; min-height:44px; padding:8px }
 }
 @media (max-height:680px) and (orientation:portrait) {
-  dialog:has(#sample) { padding:16px 18px }
-  dialog:has(#sample) #content { gap:6px }
+  dialog.customizing { padding:16px 18px }
+  dialog.customizing #content { gap:6px }
   #sample svg { height:76px }
 }
 
@@ -469,3 +470,58 @@ dialog:has(#sample) { width:min(430px,94vw); max-height:96dvh }
 dialog .sender-name { color: #ffe2aa; font-size: 1.15rem; font-weight: 800; margin-top: -.35rem }
 dialog .sender-hint { font-size: .86rem; line-height: 1.35; margin-top: -.45rem }
 .tree[data-spinning] button.ornament:hover { box-shadow: none }
+
+/* Mobile Safari before native dialogs and Android WebViews without dvh. */
+dialog:not([open]) { display:none }
+dialog.compat-dialog[open] {
+  display:block; position:fixed; z-index:20000; margin:0;
+  top:50%; left:50%; transform:translate(-50%, -50%);
+  width:92vw; max-width:430px; max-height:90vh;
+  background-color:#261f31; box-shadow:0 0 0 150vmax rgba(10,6,16,.75);
+  -webkit-overflow-scrolling:touch;
+}
+body.modal-open { overflow:hidden }
+.modal-open > header, .modal-open > main { pointer-events:none }
+.options input, .shade input, .segments input { left:0; top:0 }
+fieldset { min-width:0 }
+@supports not (height: 1dvh) {
+  body { min-height:100vh }
+  .scene .tree { width:88vw; max-width:40vh }
+  .editing .scene .tree { max-width:30vh }
+  .panel { width:94%; max-width:456px }
+  dialog { width:92vw; max-width:430px; padding:18px }
+  dialog.customizing #content { gap:8px }
+  dialog.customizing h2 { font-size:1.55rem }
+  .guest:not(.explore) main { height:92vh; min-height:425px }
+  body.guest:not(.explore) .scene .tree.flat { width:90vw; max-width:calc((92vh - 205px)*.83) }
+  .guest .intro h1 { font-size:1.75rem }
+  .guest .actions { max-width:420px; grid-gap:9px }
+  .segments div { grid-gap:5px }
+  .segments label { min-width:0 }
+  .colors .shade { display:inline-flex; align-items:center; justify-content:center }
+  .shade span { height:34px }
+  .ornament { height:10% }
+  .ornament span { height:77% }
+  .actions { grid-gap:8px }
+  @media (orientation:landscape) {
+    body.guest:not(.explore) .scene .tree.flat { width:94%; max-width:70vh }
+    .guest:not(.explore) main { height:95vh; min-height:280px }
+  }
+}
+@supports not (translate: -50% -50%) {
+  .ornament, button.ornament:hover, button.ornament:active { transform:translate(-50%, -50%) }
+}
+@supports not (aspect-ratio: 1) {
+  #content > * + *, form > * + * { margin-top:10px }
+  dialog { background-color:#211b2c }
+  .panel { background-color:#302658 }
+  .actions > * { width:100% }
+  .tree > svg { height:auto }
+}
+@supports not (height: 1dvh) {
+  .guest .intro h1 { letter-spacing:-.03em }
+  .guest .intro h1 em { margin-left:.25em }
+  .actions svg { margin-right:6px }
+  .segments span { letter-spacing:normal }
+  .guest .actions { margin-top:6px }
+}

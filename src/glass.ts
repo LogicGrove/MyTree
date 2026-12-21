@@ -1,3 +1,4 @@
+import { watchMedia } from './compat'
 // A small vector field bends only the backdrop around the rounded edge.
 export function setupGlass() {
   const panel = document.querySelector<HTMLElement>('.panel')!
@@ -69,5 +70,5 @@ export function setupGlass() {
     panel.classList.add('refract')
   }
   new ResizeObserver(draw).observe(panel)
-  reduce.addEventListener('change', draw)
+  watchMedia(reduce, draw)
 }

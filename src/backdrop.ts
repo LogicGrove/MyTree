@@ -1,3 +1,4 @@
+import { watchMedia } from './compat'
 import { Momentum } from './momentum'
 import type { Ornament } from './api'
 
@@ -36,7 +37,7 @@ export function turnBackdrop(angle: number) {
   backdrop().style.setProperty('--drift-y', `${(1 - Math.cos(orbit)) * 4}%`)
 }
 
-reducedMotion.addEventListener('change', () => turnBackdrop(0))
+watchMedia(reducedMotion, () => turnBackdrop(0))
 
 // Dragging the illustration still moves the background when WebGL is unavailable.
 export function flatOrbit(root: HTMLElement) {
@@ -52,7 +53,7 @@ export function flatOrbit(root: HTMLElement) {
   root.classList.add('flat')
   root.onpointerdown = event => {
     spin.stop()
-    if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return
+    if (!root.setPointerCapture || !event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return
     spin.start(event)
     pointer = event.pointerId
     root.setPointerCapture(event.pointerId)
@@ -60,7 +61,7 @@ export function flatOrbit(root: HTMLElement) {
     origin = angle
   }
   root.onpointermove = event => {
-    if (!root.hasPointerCapture(event.pointerId)) return
+    if (!root.hasPointerCapture || !root.hasPointerCapture(event.pointerId)) return
     spin.sample(event, root.clientWidth)
     angle = origin - (event.clientX - start) * Math.PI * 2 / root.clientWidth
     turnBackdrop(angle)

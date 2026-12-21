@@ -1,3 +1,4 @@
+import { legacy } from './dev/legacy.mjs'
 import { defineConfig, loadEnv } from 'vite'
 import deployment from './deployment.json' with { type: 'json' }
 import { attach } from './dev/middleware.mjs'
@@ -14,20 +15,22 @@ export default defineConfig(({ mode }) => {
     envDir: '..',
     base: './',
     build: {
+      target: ['safari11', 'chrome61'],
+      cssTarget: ['safari11', 'chrome61'],
       outDir: '../dist',
       emptyOutDir: true,
       rolldownOptions: {
         output: {
           codeSplitting: {
             groups: [
-              { name: 'three-core', test: /three[/\\]build[/\\]three\.core\.js$/ },
-              { name: 'three-renderer', test: /three[/\\]build[/\\]three\.module\.js$/ },
+              { name: 'three-core', includeDependenciesRecursively: false, test: /three[/\\]build[/\\]three\.core\.js$/ },
+              { name: 'three-renderer', includeDependenciesRecursively: false, test: /three[/\\]build[/\\]three\.module\.js$/ },
             ],
           },
         },
       },
     },
-    plugins: [{
+    plugins: [legacy(origin), {
       name: 'pages-csp',
       apply: 'build',
       transformIndexHtml() {

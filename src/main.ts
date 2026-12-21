@@ -2,6 +2,7 @@ import '@fontsource-variable/fraunces'
 import '@fontsource-variable/fraunces/wght-italic.css'
 import '@fontsource-variable/nunito-sans'
 import './style.css'
+import { controller, ensureDialog, listen } from './compat'
 import { api, ready, configured, local, type Ornament, type Access, type Tree } from './api'
 import { ornamentArt } from './ornaments'
 import { topperIcon, pageSize } from './art'
@@ -16,6 +17,7 @@ import { storyFile, downloadStory } from './share'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const dialog = $('dialog') as HTMLDialogElement
+ensureDialog(dialog)
 const content = $('#content')
 const intro = $('.intro')
 const scene = $('.scene')
@@ -23,7 +25,7 @@ const actions = $('.actions')
 let sharing = local
 let revision = 0
 let page = 0
-let activeModal = new AbortController()
+let activeModal = controller()
 
 const icons = {
   arrow: 'M4 12h16m-7-7 7 7-7 7',
@@ -42,14 +44,14 @@ const link = (fragment: string) => {
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Inténtalo de nuevo.'
 
-setupGlass()
+try { setupGlass() } catch { /* Optional backdrop effect. */ }
 const updateLights = setupLights($<HTMLButtonElement>('#lights'))
 $('.close').onclick = () => dialog.close()
 dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 dialog.addEventListener('close', () => {
   if (!dialog.open) {
     activeModal.abort()
-    content.replaceChildren()
+    content.textContent = ''
   }
 })
 $('#help').onclick = () => {
@@ -72,9 +74,11 @@ $('#help').onclick = () => {
 function modal(title: string, html: string) {
   hideSender()
   activeModal.abort()
-  activeModal = new AbortController()
+  activeModal = controller()
   $('[role=alert]').textContent = ''
   content.innerHTML = `<h2 id="modal-title"></h2>${html}`
+  dialog.classList.toggle('customizing', !!content.querySelector('#sample'))
+  dialog.classList.toggle('unwrapping', !!content.querySelector('.unwrap'))
   $('#modal-title').textContent = title
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
@@ -320,8 +324,8 @@ function write(code: string, author = '', publicKey?: string) {
       ).join('')}</div></fieldset>`).join('')
     modal('Personaliza tu bola', `
       <div id="sample" aria-hidden="true"></div>
-      <fieldset class="colors"><legend>Color</legend>${Object.entries(shades).map(([value,label]) =>
-        `<label class="shade ${value}"><input type="radio" name="color" aria-label="${label}" value="${value}" ${color===value?'checked':''}><span></span></label>`).join('')}</fieldset>
+      <fieldset class="colors"><legend>Color</legend><div>${(Object.keys(shades) as Ornament['color'][]).map(value =>
+        `<label class="shade ${value}"><input type="radio" name="color" aria-label="${shades[value]}" value="${value}" ${color===value?'checked':''}><span></span></label>`).join('')}</div></fieldset>
       ${controls}
       <button class="primary" id="compose">Escribir mensaje ${icon('arrow')}</button>`)
     const sample = $('#sample')
@@ -331,7 +335,7 @@ function write(code: string, author = '', publicKey?: string) {
         sum + Number($<HTMLInputElement>(`input[name=detail-${i}]:checked`).value) * 3**i, 0)
       sample.innerHTML = ornamentArt(color,ornament,'sample')
     }
-    content.addEventListener('change',paint,{signal:activeModal.signal})
+    listen(content,'change',paint,activeModal.signal)
     paint()
     $('#compose').onclick = compose
   }
@@ -480,7 +484,7 @@ async function render() {
     return
   }
   const access = path === 'cuenta' ? session : parseLink(path)
-  actions.replaceChildren()
+  actions.textContent = ''
   intro.innerHTML = '<p role="status">Buscando tu árbol…</p>'
   try {
     if (path === 'prueba') return showTree({ code: 'prueba' }, trial.view())
@@ -518,4 +522,4 @@ window.addEventListener('hashchange', () => {
   void render()
 })
 void render()
-
+document.documentElement.setAttribute('data-mytree','ready')

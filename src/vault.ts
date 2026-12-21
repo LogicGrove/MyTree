@@ -9,13 +9,26 @@ const keyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 export const validSecrets = (key: string, d: string) => keyPattern.test(key) && /^[\w-]{43}$/.test(d)
 export type Secrets = { key: string; d: string }
 
+function checkCrypto() {
+  if (typeof crypto === 'undefined' || !crypto.subtle) throw new Error('Este navegador no permite cifrar notas. Abre el enlace en Safari o Chrome actualizado.')
+}
+
+export function randomId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  return Array.from(bytes, (b,i) => ([4,6,8,10].includes(i) ? '-' : '') + ('0'+b.toString(16)).slice(-2)).join('')
+}
+
 // The API gets the authorisation token on owner requests. It never needs the
 // private EC scalar d. The public coordinates are sufficient to leave notes.
 export async function makeKeys() {
+  checkCrypto()
   const { privateKey } = await generateKeyPair('ECDH-ES', { crv: 'P-256', extractable: true })
   const { x, y, d } = await exportJWK(privateKey)
   if (!x || !y || !d) throw new Error('No se pudo crear tu clave.')
-  return { publicKey: x + '.' + y, key: crypto.randomUUID(), d }
+  return { publicKey: x + '.' + y, key: randomId(), d }
 }
 
 function recipient(publicKey: string) {
@@ -33,9 +46,11 @@ export const validOrnament = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 26
 
 export async function sealNote(publicKey: string, code: string, color: string, note: Note, ornament?: number) {
+  checkCrypto()
   if (!validNote(note)) throw new Error('Escribe tu nombre y un mensaje.')
   if (ornament !== undefined && !validOrnament(ornament)) throw new Error('Adorno no válido.')
-  const key = recipient(publicKey)
+  // Early Android WebViews coerce a missing JWK ext value to false.
+  const key = { ...recipient(publicKey), ext: false }
   const header = { alg: 'ECDH-ES', enc: 'A256GCM' }
   const label = { code, color, author: note.author.trim() }
   // The owner can open the separate label while SQL still withholds the note.

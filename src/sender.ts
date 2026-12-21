@@ -1,3 +1,4 @@
+import { controller, listen } from './compat'
 import { api, type Access, type Ornament, type Tree } from './api'
 import { openSender } from './vault'
 import { trial } from './trial'
@@ -31,19 +32,19 @@ export function bindSender(ball: HTMLButtonElement, access: Access, data: Tree, 
     const tip = document.createElement('div')
     tip.id = 'sender-tip'
     tip.setAttribute('role','tooltip')
-    const controller = new AbortController()
-    const { signal } = controller
+    const cleanup = controller()
+    const { signal } = cleanup
     dismiss = () => {
-      controller.abort()
+      cleanup.abort()
       tip.remove()
       ball.removeAttribute('aria-describedby')
       dismiss = undefined
     }
-    for (const type of ['pointerleave', 'blur']) ball.addEventListener(type, hideSender, { signal })
+    for (const type of ['pointerleave', 'blur']) listen(ball, type, hideSender, signal)
     for (const type of ['pointerdown', 'scroll', 'resize', 'wheel', 'blur']) {
-      window.addEventListener(type, hideSender, { capture: true, signal })
+      listen(window, type, hideSender, signal, true)
     }
-    window.addEventListener('keydown', e => { if (e.key === 'Escape') hideSender() }, { signal })
+    listen(window, 'keydown', e => { if ((e as KeyboardEvent).key === 'Escape') hideSender() }, signal)
     void text().then(value => {
       if (signal.aborted || !ball.isConnected || ball.hidden) return
       tip.textContent = value
@@ -57,7 +58,7 @@ export function bindSender(ball: HTMLButtonElement, access: Access, data: Tree, 
     })
   }
   ball.onpointerenter = e => { if (e.pointerType !== 'touch' && !e.buttons) show() }
-  ball.onfocus = () => { if (ball.matches(':focus-visible')) show() }
+  ball.onfocus = () => { if (!CSS.supports('selector(:focus-visible)') || ball.matches(':focus-visible')) show() }
 
   return function showInDialog() {
     const row = document.createElement('p')

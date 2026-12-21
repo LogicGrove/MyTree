@@ -302,3 +302,76 @@ test('fast flick coasts and the next touch stops it without opening a note', asy
     await expect(page.locator('dialog[open]')).toHaveCount(0)
   })
 })
+
+for (const mode of ['classic', 'no-webgl', 'failed-3d']) {
+  test('mobile invitation can send an encrypted custom bauble in mode '+mode, async ({page}) => {
+    const {makeKeys, openNote} = await import('../src/vault.ts')
+    const {decodeProtectedHeader} = await import('jose')
+    const owner = await makeKeys()
+    const code = 'ABCDEF123456'
+    const scripts = []
+    const errors = []
+    const sent = []
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('request', req => { if (req.resourceType()==='script') scripts.push(req.url()) })
+    await page.setViewportSize({width:414,height:736})
+    if (mode === 'classic') {
+      await page.route('**/assets/index-*.js', route => route.abort())
+      await page.addInitScript(() => {
+        delete HTMLDialogElement.prototype.showModal
+        delete HTMLDialogElement.prototype.close
+        delete window.AbortController
+        delete window.AbortSignal
+        delete Crypto.prototype.randomUUID
+        delete Element.prototype.replaceChildren
+        delete Object.hasOwn
+        Object.defineProperty(MediaQueryList.prototype,'addEventListener',{value:undefined})
+      })
+    } else if (mode === 'no-webgl') {
+      await page.addInitScript(() => {
+        delete window.WebGL2RenderingContext
+        delete AbortSignal.timeout
+      })
+    } else {
+      await page.route('**/assets/spatial-*.js', route => route.abort())
+    }
+    await withBuild('https://mytree.example.org', async home => {
+      await page.route('https://mytree.example.org/ready', route => route.fulfill({ json:{ready:true} }))
+      await page.route('https://mytree.example.org/rest/v1/rpc/mytree', route => {
+        const {operation,payload}=route.request().postDataJSON()
+        if (operation === 'send') sent.push(payload)
+        return route.fulfill({json: operation==='view' ? {
+          name:'Luz', design:1, zone:'UTC', opensAt:'2026-12-25T00:00:00Z', open:false, publicKey:owner.publicKey,
+          items:[{id:'00000000-0000-4000-8000-000000000001',color:'ruby',ornament:2}],
+        } : {ok:true}})
+      })
+      await page.goto(home+'#a/'+code)
+      await expect(page.locator('.tree > svg')).toBeVisible()
+      await expect(page.locator('.tree .ornament')).toBeVisible()
+      await expect(page.locator('#send')).toBeInViewport()
+      await expect(page.getByText('Crear mi árbol',{exact:true})).toBeInViewport()
+      await page.locator('#send').tap()
+      await page.getByLabel('Azul',{exact:true}).check()
+      await page.getByLabel('Gota',{exact:true}).check()
+      await page.getByLabel('Ondas',{exact:true}).check()
+      await page.getByLabel('Mate',{exact:true}).check()
+      await expect(page.locator('#sample svg')).toBeVisible()
+      await page.locator('#compose').tap()
+      const note = { author:'Álex', message:'¡Felices fiestas! 🎁' }
+      await page.getByLabel('Tu nombre').fill(note.author)
+      await page.getByLabel('Tu mensaje',{exact:true}).fill(note.message)
+      await page.getByRole('button',{name:'Colgar en el árbol'}).tap()
+      await expect(page.getByText('¡Mensaje colgado!')).toBeVisible()
+      expect(sent).toHaveLength(1)
+      expect(sent[0].color).toBe('ice')
+      expect(decodeProtectedHeader(sent[0].envelope).ornament).toBe(26)
+      expect(await openNote(owner.publicKey,owner.d,code,'ice',sent[0].envelope)).toEqual(note)
+      expect(scripts.some(s=>s.includes('/classic-'))).toBe(mode==='classic')
+      if (mode!=='failed-3d') expect(scripts.some(s=>/\/(three-|spatial-)/.test(s))).toBe(false)
+      expect(errors).toEqual([])
+      await page.locator('#done').tap()
+      await page.locator('.actions a').tap()
+      await expect(page.locator('#create')).toBeVisible()
+    })
+  })
+}

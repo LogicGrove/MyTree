@@ -1,3 +1,4 @@
+import { listen, watchMedia } from './compat'
 import { ornamentArt } from './ornaments'
 import type { Ornament } from './api'
 
@@ -41,16 +42,17 @@ function foldedNote(modal: Modal, read: Read, useGravity: boolean) {
   if (landscape.matches) {
     document.querySelector('.unwrap p')!.textContent = 'Ya estás en horizontal. Pulsa el botón para leer tu nota.'
   }
-  landscape.addEventListener('change', () => {
+  watchMedia(landscape, () => {
     if (landscape.matches) void unfold()
-  }, { signal })
+  }, signal)
 
   // If portrait lock keeps the viewport upright, detect a steady sideways hold.
   if (!useGravity || landscape.matches) return
   let since: number | undefined
   let lastTime = -Infinity
   let side = 0
-  window.addEventListener('devicemotion', event => {
+  listen(window, 'devicemotion', e => {
+    const event = e as DeviceMotionEvent
     const xyz = sample(event.accelerationIncludingGravity)
     if (!xyz || document.hidden || Math.abs(xyz[0]) < 7.5 ||
         Math.abs(xyz[1]) > 4 || Math.abs(Math.hypot(...xyz)-9.81) > 1.5) {
@@ -63,7 +65,7 @@ function foldedNote(modal: Modal, read: Read, useGravity: boolean) {
     lastTime = now
     side = direction
     if (now-since >= 300) void unfold()
-  }, { signal })
+  }, signal)
 }
 
 export function reveal(item: Ornament, modal: Modal, read: Read) {
@@ -133,7 +135,7 @@ export function reveal(item: Ornament, modal: Modal, read: Read) {
     if (progress.value >= 100) fold()
   }
 
-  async function listen() {
+  async function requestMotion() {
     const Motion = window.DeviceMotionEvent as typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> }
     if (!Motion) {
       motion.textContent = 'Movimiento no disponible. Usa el botón para soltar el papel.'
@@ -145,7 +147,7 @@ export function reveal(item: Ornament, modal: Modal, read: Read) {
         return
       }
       if (signal.aborted) return
-      window.addEventListener('devicemotion', shake, { signal })
+      listen(window, 'devicemotion', shake as EventListener, signal)
       const timeout = setTimeout(() => {
         if (!hasReading) motion.textContent = 'No llegan datos del sensor. Puedes usar el botón.'
       }, 2400)
@@ -154,6 +156,6 @@ export function reveal(item: Ornament, modal: Modal, read: Read) {
       motion.textContent = 'No se pudo activar el movimiento. Usa el botón para continuar.'
     }
   }
-  void listen()
+  void requestMotion()
 }
 
